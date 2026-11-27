@@ -33,9 +33,10 @@ cp .env.example .env   # local values only; never commit .env
 | `npm run db:migrate` | Apply pending SQL migrations (requires `DATABASE_URL`) |
 | `npm run db:seed` | Idempotent Priya demo seed (requires `DEMO_EMAIL`/`DEMO_PASSWORD`) |
 | `npm run test:auth` | Login/logout API integration tests (API + database must be running) |
+| `npm run test:authz` | Owner authorization boundary tests (builds API; database running) |
 | `npm run test:ui` | Login/logout browser e2e via Playwright (API + web + database running) |
 | `npm run smoke` | Hit the API health endpoint (API must be running) |
 
 ## Status
 
-Foundation (MZ-001–003) and demo login/logout (MZ-004) done; owner authorization (MZ-005) next. See `docs/STORY_TRACKER.md` for story status.
+Foundation (MZ-001–003) and demo auth (MZ-004–005) done; card editing (MZ-006) next. See `docs/STORY_TRACKER.md` for story status.
