@@ -1,0 +1,27 @@
+{
+  "name": "meetvora",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Meetvora — digital card + timezone-aware scheduling MVP",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev": "npm run dev --workspaces --if-present",
+    "dev:api": "npm run dev -w @meetvora/api",
+    "dev:web": "npm run dev -w @meetvora/web",
+    "build": "npm run build --workspaces --if-present",
+    "lint": "eslint .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "smoke": "curl -sf http://localhost:4000/api/v1/health"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.0.0",
+    "eslint": "^9.0.0",
+    "prettier": "^3.0.0",
+    "typescript": "^5.6.0",
+    "typescript-eslint": "^8.0.0"
+  }
+}

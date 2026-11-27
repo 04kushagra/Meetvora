@@ -1,5 +1,5 @@
 ---
-name: Meetzy user story
+name: Meetvora user story
 about: Track implementation and testing of one MVP user story
 title: "MZ-XXX: "
 labels: []
