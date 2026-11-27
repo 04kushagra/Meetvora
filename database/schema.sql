@@ -1,4 +1,4 @@
--- Meetzy MVP starter schema for a NEW PostgreSQL database.
+-- Meetvora MVP starter schema for a NEW PostgreSQL database.
 -- Review before applying to an existing app; add migrations instead of destructive replacement.
 -- Recommended PostgreSQL 14+.
 BEGIN;

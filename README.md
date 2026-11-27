@@ -8,6 +8,7 @@ Meetvora is an all-in-one platform for smart scheduling, digital business cards,
 apps/api     NestJS REST API (modular monolith)
 apps/web     React + Vite + TypeScript owner dashboard / public card
 packages/shared   Shared types and constants
+database/    PostgreSQL migrations (see `npm run db:migrate`)
 docs/        PRD, architecture, backlog, epics and user stories
 ```
 
@@ -28,8 +29,9 @@ cp .env.example .env   # local values only; never commit .env
 | `npm run dev:web` | Start web on http://localhost:5173 |
 | `npm run lint` | ESLint across the workspace |
 | `npm run typecheck` | TypeScript checks for all workspaces |
+| `npm run db:migrate` | Apply pending SQL migrations (requires `DATABASE_URL`) |
 | `npm run smoke` | Hit the API health endpoint (API must be running) |
 
 ## Status
 
-Repository scaffolded (MZ-001); database migration pipeline (MZ-002) next. See `docs/STORY_TRACKER.md` for story status.
+Workspace and database pipeline in place (MZ-001–002); demo seed (MZ-003) next. See `docs/STORY_TRACKER.md` for story status.
