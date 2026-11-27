@@ -10,7 +10,7 @@
 | [MZ-002](stories/EPIC-01/MZ-002.md) | EPIC-01 | Install database and migration pipeline | P0 | Done | — | `db:migrate` runner + `0001_init.sql`; fresh Postgres 16 test: 12 tables, overlap constraint, lead unique, extensions verified; idempotent re-run = no-op |
 | [MZ-003](stories/EPIC-01/MZ-003.md) | EPIC-01 | Seed Priya demo data | P0 | Done | — | `db:seed`: Priya/priya card + 5 links + Mon–Fri schedule + 3 types; double-run idempotent (counts stable, password verifies after re-seed); creds from env only |
 | [MZ-023](stories/EPIC-01/MZ-023.md) | EPIC-01 | Dashboard navigation and overview | P0 | To do | — | — |
-| [MZ-004](stories/EPIC-02/MZ-004.md) | EPIC-02 | Demo login and logout | P0 | To do | — | — |
+| [MZ-004](stories/EPIC-02/MZ-004.md) | EPIC-02 | Demo login and logout | P0 | Done | — | `POST /auth/login|logout`, `GET /auth/me` + httpOnly cookie session (HMAC-hashed token, 7d TTL); `npm run test:auth` 23/23, `npm run test:ui` 8/8 (Playwright), lint/typecheck/build clean |
 | [MZ-005](stories/EPIC-02/MZ-005.md) | EPIC-02 | Owner authorization | P0 | To do | — | — |
 | [MZ-006](stories/EPIC-03/MZ-006.md) | EPIC-03 | Edit card details | P0 | To do | — | — |
 | [MZ-007](stories/EPIC-03/MZ-007.md) | EPIC-03 | Manage and reorder social links | P0 | To do | — | — |

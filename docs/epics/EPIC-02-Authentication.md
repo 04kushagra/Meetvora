@@ -16,7 +16,7 @@ Priya can log in and log out; unauthenticated and cross-owner private access is 
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-004](../stories/EPIC-02/MZ-004.md) | Demo login and logout | P0 | To do |
+| [MZ-004](../stories/EPIC-02/MZ-004.md) | Demo login and logout | P0 | Done |
 | [MZ-005](../stories/EPIC-02/MZ-005.md) | Owner authorization | P0 | To do |
 
 ## Acceptance / delivery rules

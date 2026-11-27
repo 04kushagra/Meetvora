@@ -17,12 +17,15 @@
     "typecheck": "npm run typecheck --workspaces --if-present",
     "db:migrate": "node database/migrate.mjs",
     "db:seed": "node database/seed.mjs",
+    "test:auth": "node tests/auth.integration.mjs",
+    "test:ui": "node tests/ui.e2e.mjs",
     "smoke": "curl -sf http://localhost:4000/api/v1/health"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
     "eslint": "^9.0.0",
     "pg": "^8.13.0",
+    "playwright": "^1.65.1",
     "prettier": "^3.0.0",
     "typescript": "^5.6.0",
     "typescript-eslint": "^8.0.0"
