@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|
 | [MZ-001](stories/EPIC-01/MZ-001.md) | EPIC-01 | Establish repository structure | P0 | Done | — | Workspace scaffolded (NestJS api, Vite web, shared pkg); lint+typecheck+health smoke pass; README commands documented |
 | [MZ-002](stories/EPIC-01/MZ-002.md) | EPIC-01 | Install database and migration pipeline | P0 | Done | — | `db:migrate` runner + `0001_init.sql`; fresh Postgres 16 test: 12 tables, overlap constraint, lead unique, extensions verified; idempotent re-run = no-op |
-| [MZ-003](stories/EPIC-01/MZ-003.md) | EPIC-01 | Seed Priya demo data | P0 | To do | — | — |
+| [MZ-003](stories/EPIC-01/MZ-003.md) | EPIC-01 | Seed Priya demo data | P0 | Done | — | `db:seed`: Priya/priya card + 5 links + Mon–Fri schedule + 3 types; double-run idempotent (counts stable, password verifies after re-seed); creds from env only |
 | [MZ-023](stories/EPIC-01/MZ-023.md) | EPIC-01 | Dashboard navigation and overview | P0 | To do | — | — |
 | [MZ-004](stories/EPIC-02/MZ-004.md) | EPIC-02 | Demo login and logout | P0 | To do | — | — |
 | [MZ-005](stories/EPIC-02/MZ-005.md) | EPIC-02 | Owner authorization | P0 | To do | — | — |
