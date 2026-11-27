@@ -35,9 +35,11 @@ cp .env.example .env   # local values only; never commit .env
 | `npm run test:auth` | Login/logout API integration tests (API + database must be running) |
 | `npm run test:authz` | Owner authorization boundary tests (builds API; database running) |
 | `npm run test:card` | Card edit + public card API tests (builds API; database running) |
+| `npm run test:links` | Link add/edit/remove/reorder API tests (builds API; database running) |
+| `npm run test:links:ui` | Link manager browser e2e via Playwright (API + web + database running) |
 | `npm run test:ui` | Login/logout browser e2e via Playwright (API + web + database running) |
 | `npm run smoke` | Hit the API health endpoint (API must be running) |
 
 ## Status
 
-Foundation (MZ-001–003), demo auth (MZ-004–005) and card editing (MZ-006) done; link management (MZ-007) next. See `docs/STORY_TRACKER.md` for story status.
+Foundation (MZ-001–003), demo auth (MZ-004–005) and digital card basics (MZ-006–007) done; card themes (MZ-008) next. See `docs/STORY_TRACKER.md` for story status.

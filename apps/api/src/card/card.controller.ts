@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Put, Req, UseGuards } from '@nestjs/common';
 import type { AuthenticatedRequest } from '../auth/session.guard';
 import { SessionGuard } from '../auth/session.guard';
 import { CardService } from './card.service';
@@ -22,6 +22,16 @@ export class CardController {
     @Body() body: unknown,
   ): Promise<{ card: Record<string, unknown> }> {
     return { card: await this.cards.patchCard(req.user!.id, body ?? {}) };
+  }
+
+  /** PUT /api/v1/me/card/links — atomic replace: add/edit/remove/reorder in one call (MZ-007). */
+  @Put('me/card/links')
+  @UseGuards(SessionGuard)
+  async putLinks(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ): Promise<{ links: Record<string, unknown>[] }> {
+    return { links: await this.cards.replaceLinks(req.user!.id, body) };
   }
 
   /** GET /api/v1/public/cards/:handle — published card, public-safe fields only. */

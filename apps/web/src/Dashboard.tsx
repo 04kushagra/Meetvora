@@ -1,4 +1,5 @@
 import { useAuth, type SessionUser } from './auth';
+import LinksManager from './LinksManager';
 
 /** Private landing page. Full dashboard navigation arrives with MZ-023. */
 export default function Dashboard({ user }: { user: SessionUser }) {
@@ -47,6 +48,7 @@ export default function Dashboard({ user }: { user: SessionUser }) {
         You are signed in. Dashboard widgets, card editing and booking lists land in
         later stories (MZ-006 onward).
       </p>
+      <LinksManager />
     </section>
   );
 }

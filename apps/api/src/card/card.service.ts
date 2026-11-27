@@ -23,6 +23,11 @@ const CARD_SELECT = `
     FROM cards c
     JOIN users u ON u.id = c.user_id`;
 
+const MAX_LINKS = 20;
+const MAX_LABEL = 80;
+const MAX_URL = 2048;
+const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+
 interface CardRow {
   id: string;
   headline: string;
@@ -81,7 +86,16 @@ export class CardService {
     ]);
     const { rows } = await pool.query<CardRow>(`${CARD_SELECT} WHERE c.user_id = $1`, [ownerId]);
     if (!rows[0]) throw new NotFoundException('Card not found');
-    return toOwnedCard(rows[0]);
+    return { ...toOwnedCard(rows[0]), links: await this.getOwnedLinks(rows[0].id) };
+  }
+
+  /** Owner's links in stable stored order. */
+  private async getOwnedLinks(cardId: string): Promise<Record<string, unknown>[]> {
+    const { rows } = await getPool().query(
+      'SELECT id, label, url FROM card_links WHERE card_id = $1 ORDER BY position, id',
+      [cardId],
+    );
+    return rows;
   }
 
   /** Apply a partial, whitelisted update with length/URL validation. */
@@ -123,6 +137,108 @@ export class CardService {
     return this.getOwnedCard(ownerId);
   }
 
+  /**
+   * Atomically replace the owner's whole link collection (MZ-007):
+   * add (no id), edit/reorder (id present, array order → position), remove (omitted).
+   * Runs in one transaction; foreign ids abort with 400 and change nothing.
+   */
+  async replaceLinks(ownerId: string, input: unknown): Promise<Record<string, unknown>[]> {
+    if (!Array.isArray(input)) throw new BadRequestException('Body must be an array of links');
+    if (input.length > MAX_LINKS) {
+      throw new BadRequestException(`At most ${MAX_LINKS} links are allowed`);
+    }
+    const items = input.map((item, i) => {
+      if (typeof item !== 'object' || item === null || Array.isArray(item)) {
+        throw new BadRequestException(`Link ${i} must be an object`);
+      }
+      const record = item as Record<string, unknown>;
+      for (const key of Object.keys(record)) {
+        if (key !== 'id' && key !== 'label' && key !== 'url') {
+          throw new BadRequestException(`Unknown field: ${key}`);
+        }
+      }
+      const { id, label, url } = record;
+      if (id !== undefined && (typeof id !== 'string' || id === '')) {
+        throw new BadRequestException(`Link ${i}: invalid id`);
+      }
+      if (typeof label !== 'string' || label.trim() === '') {
+        throw new BadRequestException(`Link ${i}: label is required`);
+      }
+      if (label.length > MAX_LABEL) {
+        throw new BadRequestException(`Link ${i}: label must be at most ${MAX_LABEL} characters`);
+      }
+      if (typeof url !== 'string' || url === '') {
+        throw new BadRequestException(`Link ${i}: URL is required`);
+      }
+      if (url.length > MAX_URL) {
+        throw new BadRequestException(`Link ${i}: URL must be at most ${MAX_URL} characters`);
+      }
+      if (!isAllowedLinkUrl(url)) {
+        throw new BadRequestException(`Link ${i}: URL must be http(s), mailto or tel`);
+      }
+      return { id: id as string | undefined, label, url };
+    });
+
+    const pool = getPool();
+    await pool.query('INSERT INTO cards (user_id) VALUES ($1) ON CONFLICT (user_id) DO NOTHING', [
+      ownerId,
+    ]);
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const { rows: cardRows } = await client.query<{ id: string }>(
+        'SELECT id FROM cards WHERE user_id = $1',
+        [ownerId],
+      );
+      const cardId = cardRows[0].id;
+      const { rows: existing } = await client.query<{ id: string }>(
+        'SELECT id FROM card_links WHERE card_id = $1',
+        [cardId],
+      );
+      const existingIds = new Set(existing.map((r) => r.id));
+      const kept: string[] = [];
+      for (const item of items) {
+        if (!item.id) continue;
+        if (!existingIds.has(item.id)) {
+          throw new BadRequestException('Unknown link id');
+        }
+        kept.push(item.id);
+      }
+      await client.query('DELETE FROM card_links WHERE card_id = $1 AND NOT (id = ANY($2::uuid[]))', [
+        cardId,
+        kept,
+      ]);
+      for (const [i, item] of items.entries()) {
+        if (item.id) {
+          await client.query(
+            'UPDATE card_links SET label = $1, url = $2, position = $3 WHERE id = $4 AND card_id = $5',
+            [item.label, item.url, i, item.id, cardId],
+          );
+        } else {
+          await client.query(
+            'INSERT INTO card_links (card_id, label, url, position) VALUES ($1, $2, $3, $4)',
+            [cardId, item.label, item.url, i],
+          );
+        }
+      }
+      await client.query('COMMIT');
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    } finally {
+      client.release();
+    }
+    const { rows } = await getPool().query(
+      `SELECT cl.id, cl.label, cl.url
+         FROM card_links cl
+         JOIN cards c ON c.id = cl.card_id
+        WHERE c.user_id = $1
+        ORDER BY cl.position, cl.id`,
+      [ownerId],
+    );
+    return rows;
+  }
+
   /** Public card by handle; unpublished or unknown → 404. */
   async getPublicCard(handle: string): Promise<Record<string, unknown>> {
     const { rows } = await getPool().query<CardRow>(
@@ -130,7 +246,11 @@ export class CardService {
       [handle],
     );
     if (!rows[0]) throw new NotFoundException('Card not found');
-    return toPublicCard(rows[0]);
+    const { rows: links } = await getPool().query(
+      'SELECT label, url FROM card_links WHERE card_id = $1 ORDER BY position, id',
+      [rows[0].id],
+    );
+    return { ...toPublicCard(rows[0]), links };
   }
 }
 
@@ -138,6 +258,14 @@ function isHttpUrl(value: string): boolean {
   try {
     const url = new URL(value);
     return url.protocol === 'http:' || url.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function isAllowedLinkUrl(value: string): boolean {
+  try {
+    return LINK_SCHEMES.has(new URL(value).protocol);
   } catch {
     return false;
   }
