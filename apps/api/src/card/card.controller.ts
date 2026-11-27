@@ -1,0 +1,32 @@
+import { Body, Controller, Get, Param, Patch, Req, UseGuards } from '@nestjs/common';
+import type { AuthenticatedRequest } from '../auth/session.guard';
+import { SessionGuard } from '../auth/session.guard';
+import { CardService } from './card.service';
+
+@Controller()
+export class CardController {
+  constructor(private readonly cards: CardService) {}
+
+  /** GET /api/v1/me/card — the authenticated owner's editable card. */
+  @Get('me/card')
+  @UseGuards(SessionGuard)
+  async getMine(@Req() req: AuthenticatedRequest): Promise<{ card: Record<string, unknown> }> {
+    return { card: await this.cards.getOwnedCard(req.user!.id) };
+  }
+
+  /** PATCH /api/v1/me/card — partial update of whitelisted fields (MZ-006). */
+  @Patch('me/card')
+  @UseGuards(SessionGuard)
+  async patchMine(
+    @Req() req: AuthenticatedRequest,
+    @Body() body: unknown,
+  ): Promise<{ card: Record<string, unknown> }> {
+    return { card: await this.cards.patchCard(req.user!.id, body ?? {}) };
+  }
+
+  /** GET /api/v1/public/cards/:handle — published card, public-safe fields only. */
+  @Get('public/cards/:handle')
+  async getPublic(@Param('handle') handle: string): Promise<{ card: Record<string, unknown> }> {
+    return { card: await this.cards.getPublicCard(handle) };
+  }
+}

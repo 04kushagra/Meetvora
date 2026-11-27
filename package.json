@@ -19,6 +19,7 @@
     "db:seed": "node database/seed.mjs",
     "test:auth": "node tests/auth.integration.mjs",
     "test:authz": "npm run build -w @meetvora/api && node tests/authorization.integration.mjs",
+    "test:card": "npm run build -w @meetvora/api && node tests/card.integration.mjs",
     "test:ui": "node tests/ui.e2e.mjs",
     "smoke": "curl -sf http://localhost:4000/api/v1/health"
   },

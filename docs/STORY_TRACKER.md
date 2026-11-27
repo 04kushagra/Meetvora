@@ -12,7 +12,7 @@
 | [MZ-023](stories/EPIC-01/MZ-023.md) | EPIC-01 | Dashboard navigation and overview | P0 | To do | — | — |
 | [MZ-004](stories/EPIC-02/MZ-004.md) | EPIC-02 | Demo login and logout | P0 | Done | — | `POST /auth/login|logout`, `GET /auth/me` + httpOnly cookie session (HMAC-hashed token, 7d TTL); `npm run test:auth` 23/23, `npm run test:ui` 8/8 (Playwright), lint/typecheck/build clean |
 | [MZ-005](stories/EPIC-02/MZ-005.md) | EPIC-02 | Owner authorization | P0 | Done | — | SessionGuard identity-only scoping proven by `test:authz` 8/8: 401 anon, cross-owner booking/lead/email reads blocked both directions, client `owner_id` ignored, fixture route gated to NODE_ENV=test |
-| [MZ-006](stories/EPIC-03/MZ-006.md) | EPIC-03 | Edit card details | P0 | To do | — | — |
+| [MZ-006](stories/EPIC-03/MZ-006.md) | EPIC-03 | Edit card details | P0 | Done | — | `GET/PATCH /me/card` (whitelist+length+http(s) URL validation) + public-safe `GET /public/cards/:handle`; `test:card` 13/13 incl. persistence, 400s, unpublished/unknown 404, case-insensitive handle |
 | [MZ-007](stories/EPIC-03/MZ-007.md) | EPIC-03 | Manage and reorder social links | P0 | To do | — | — |
 | [MZ-008](stories/EPIC-03/MZ-008.md) | EPIC-03 | Select eight card themes | P0 | To do | — | — |
 | [MZ-009](stories/EPIC-03/MZ-009.md) | EPIC-03 | Public card and contact save | P0 | To do | — | — |
