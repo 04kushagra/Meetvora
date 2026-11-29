@@ -59,5 +59,11 @@ export default function App() {
     return <Dashboard />;
   }
 
+  // Demo hash alias (/#/priya) and the production-intent root handle (/priya).
+  const rootHandle = path.replace(/^\/|\/$/g, '');
+  if (rootHandle && !rootHandle.includes('/') && !rootHandle.includes('.')) {
+    return <PublicCard handle={decodeURIComponent(rootHandle)} />;
+  }
+
   return <Landing />;
 }

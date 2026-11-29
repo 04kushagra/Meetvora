@@ -9,6 +9,7 @@ import LinksManager from './LinksManager';
 
 type CardForm = {
   displayName: string;
+  handle: string;
   company: string;
   headline: string;
   bio: string;
@@ -20,6 +21,7 @@ type CardForm = {
 
 const EMPTY: CardForm = {
   displayName: '',
+  handle: '',
   company: '',
   headline: '',
   bio: '',
@@ -60,6 +62,7 @@ export default function CardEditor() {
           phone: str(c.phone),
           website: str(c.website),
           location: str(c.location),
+          handle: str(c.handle),
           themeKey: str(c.themeKey) || 'graphite',
         };
         setForm(next);
@@ -101,6 +104,7 @@ export default function CardEditor() {
     const c = data.card;
     const next: CardForm = {
       displayName: str(c.displayName),
+      handle: str(c.handle),
       company: str(c.company),
       headline: str(c.headline),
       bio: str(c.bio),
@@ -148,6 +152,13 @@ export default function CardEditor() {
             value={form.displayName}
             onChange={(e) => set('displayName', e.target.value)}
             placeholder="Karan Upadhyay"
+          />
+          <Field
+            label="Public handle"
+            data-testid="field-handle"
+            value={form.handle}
+            onChange={(e) => set('handle', e.target.value)}
+            placeholder="priya"
           />
           <Field
             label="Company"

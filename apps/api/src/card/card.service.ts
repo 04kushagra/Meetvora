@@ -1,4 +1,9 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { getPool } from '../db';
 
 /** Editable card fields (MZ-006). Theme belongs to MZ-008; publish toggle to MZ-009. */
@@ -29,6 +34,26 @@ const MAX_URL = 2048;
 const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
 /** Display name bound lives on users (MZ-006 extension for the reference editor). */
 const MAX_NAME = 120;
+/** Public handle rules (MZ-010); mirrors the users.handle_format DB constraint. */
+const HANDLE_RE = /^[a-z0-9][a-z0-9_-]{2,29}$/;
+const RESERVED_HANDLES = new Set([
+  'admin',
+  'api',
+  'login',
+  'dashboard',
+  'settings',
+  'auth',
+  'logout',
+  'signup',
+  'cards',
+  'public',
+  'me',
+  'health',
+  'www',
+  'app',
+  'static',
+  'assets',
+]);
 /** The eight predefined card themes (MZ-008); mirrored in database/migrations/0002 and web themes.ts. */
 const CARD_THEME_KEYS = [
   'graphite',
@@ -118,10 +143,26 @@ export class CardService {
     }
     const entries = Object.entries(input as Record<string, unknown>);
 
-    // displayName lives on users; themeKey and the rest on cards.
+    // displayName + handle live on users; themeKey and the rest on cards.
     let displayName: string | undefined;
+    let handle: string | undefined;
     const cardSets: { column: string; value: unknown }[] = [];
     for (const [key, value] of entries) {
+      if (key === 'handle') {
+        if (value === null) throw new BadRequestException('handle cannot be null');
+        if (typeof value !== 'string') throw new BadRequestException('handle must be a string');
+        const normalized = value.trim().toLowerCase();
+        if (!HANDLE_RE.test(normalized)) {
+          throw new BadRequestException(
+            'Handle must be 3–30 characters: lowercase letters, numbers, hyphen or underscore, starting with a letter or number',
+          );
+        }
+        if (RESERVED_HANDLES.has(normalized)) {
+          throw new BadRequestException('That handle is reserved');
+        }
+        handle = normalized;
+        continue;
+      }
       if (key === 'displayName') {
         if (value === null) throw new BadRequestException('displayName cannot be null');
         if (typeof value !== 'string') throw new BadRequestException('displayName must be a string');
@@ -157,15 +198,26 @@ export class CardService {
       cardSets.push({ column: toSnake(key), value });
     }
 
-    if (displayName !== undefined || cardSets.length > 0) {
+    if (displayName !== undefined || handle !== undefined || cardSets.length > 0) {
       const client = await getPool().connect();
       try {
         await client.query('BEGIN');
-        if (displayName !== undefined) {
-          const users = await client.query('UPDATE users SET display_name = $1 WHERE id = $2', [
-            displayName,
-            ownerId,
-          ]);
+        if (displayName !== undefined || handle !== undefined) {
+          const values: unknown[] = [];
+          const sets: string[] = [];
+          if (displayName !== undefined) {
+            values.push(displayName);
+            sets.push(`display_name = $${values.length}`);
+          }
+          if (handle !== undefined) {
+            values.push(handle);
+            sets.push(`handle = $${values.length}`);
+          }
+          values.push(ownerId);
+          const users = await client.query(
+            `UPDATE users SET ${sets.join(', ')}, updated_at = now() WHERE id = $${values.length}`,
+            values,
+          );
           if (!users.rowCount) throw new NotFoundException('User not found');
         }
         if (cardSets.length > 0) {
@@ -185,6 +237,9 @@ export class CardService {
         await client.query('COMMIT');
       } catch (err) {
         await client.query('ROLLBACK');
+        if (handle !== undefined && (err as { code?: string }).code === '23505') {
+          throw new ConflictException('That handle is already taken');
+        }
         throw err;
       } finally {
         client.release();
