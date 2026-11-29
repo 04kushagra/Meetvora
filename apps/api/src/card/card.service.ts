@@ -296,6 +296,34 @@ export class CardService {
   }
 
   /** Public card by handle; unpublished or unknown → 404. */
+  /**
+   * Record an anonymous public engagement event (MZ-009: card_save only).
+   * Public clients may never write booking events; MZ-021 extends this set.
+   */
+  async recordPublicEvent(handle: string, input: unknown): Promise<void> {
+    if (typeof input !== 'object' || input === null || Array.isArray(input)) {
+      throw new BadRequestException('Request body must be a JSON object');
+    }
+    for (const key of Object.keys(input)) {
+      if (key !== 'type') throw new BadRequestException(`Unknown field: ${key}`);
+    }
+    const type = (input as { type?: unknown }).type;
+    if (type !== 'card_save') {
+      throw new BadRequestException('Unsupported event type');
+    }
+    const { rows } = await getPool().query<{ card_id: string; owner_id: string }>(
+      `SELECT c.id AS card_id, c.user_id AS owner_id
+         FROM cards c JOIN users u ON u.id = c.user_id
+        WHERE u.handle = $1 AND c.is_published`,
+      [handle],
+    );
+    if (!rows[0]) throw new NotFoundException('Card not found');
+    await getPool().query(
+      'INSERT INTO activity_events (owner_id, card_id, event_type) VALUES ($1, $2, $3)',
+      [rows[0].owner_id, rows[0].card_id, type],
+    );
+  }
+
   async getPublicCard(handle: string): Promise<Record<string, unknown>> {
     const { rows } = await getPool().query<CardRow>(
       `${CARD_SELECT} WHERE u.handle = $1 AND c.is_published`,

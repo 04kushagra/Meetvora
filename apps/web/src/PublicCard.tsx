@@ -3,6 +3,7 @@ import { colors, radii, shadow } from './theme';
 import { Avatar, Btn, Icon } from './ui';
 import { themeByKey } from './themes';
 import { cardUrl, navigate } from './router';
+import { buildVCard } from './vcard';
 
 type PublicLink = { label: string; url: string };
 type PublicCardData = {
@@ -68,6 +69,32 @@ export default function PublicCard({ handle }: { handle: string }) {
     window.setTimeout(() => setFeedback(null), 2000);
   }, [canonical, card]);
 
+  /** Download a vCard and track the anonymous card_save event (MZ-009). */
+  const saveContact = useCallback(() => {
+    if (!card) return;
+    const blob = new Blob([buildVCard(card)], { type: 'text/vcard;charset=utf-8' });
+    const href = URL.createObjectURL(blob);
+    const anchor = document.createElement('a');
+    anchor.href = href;
+    anchor.download = `${card.handle}.vcf`;
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(href), 1000);
+
+    void fetch(`/api/v1/public/cards/${encodeURIComponent(card.handle)}/events`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ type: 'card_save' }),
+    }).catch(() => {
+      // The download still succeeded; analytics must never block the save.
+    });
+
+    setFeedback('Contact saved');
+    window.setTimeout(() => setFeedback(null), 2000);
+  }, [card]);
+
   if (status === 'loading') {
     return (
       <main style={{ padding: '4rem 1.5rem', textAlign: 'center', color: colors.muted }}>
@@ -78,7 +105,7 @@ export default function PublicCard({ handle }: { handle: string }) {
 
   if (status === 'missing' || !card) {
     return (
-      <main style={{ padding: '4rem 1.5rem', textAlign: 'center' }}>
+      <main data-testid="card-not-found" style={{ padding: '4rem 1.5rem', textAlign: 'center' }}>
         <h1 style={{ color: colors.text }}>Card not found</h1>
         <p style={{ color: colors.muted, margin: '0.8rem 0 1.5rem' }}>
           This handle doesn’t exist or the card isn’t published.
@@ -204,8 +231,27 @@ export default function PublicCard({ handle }: { handle: string }) {
           )}
         </div>
 
-        {/* MZ-011: share action for mobile + desktop */}
-        <div style={{ display: 'flex', justifyContent: 'center', gap: '0.7rem', marginTop: '1.3rem' }}>
+        {/* MZ-009 save contact + MZ-011 share (mobile + desktop) */}
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            justifyContent: 'center',
+            gap: '0.7rem',
+            marginTop: '1.3rem',
+          }}
+        >
+          <Btn
+            data-testid="save-contact"
+            onClick={saveContact}
+            style={{
+              background: theme.surface,
+              borderColor: theme.border,
+              color: theme.text,
+            }}
+          >
+            <Icon name="download" size={16} /> Save contact
+          </Btn>
           <Btn
             data-testid="share-card"
             onClick={() => void share()}
