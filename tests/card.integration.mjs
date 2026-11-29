@@ -136,11 +136,18 @@ async function main() {
     const tooLong = await patch('/me/card', cookie, { bio: 'x'.repeat(501) });
     check('oversized bio rejected with 400', tooLong.status === 400, `got ${tooLong.status}`);
 
-    // Type + unknown-field rejection (unknown also protects MZ-008 theme scope)
+    // Type + unknown-field rejection
     const wrongType = await patch('/me/card', cookie, { headline: 123 });
     check('non-string headline rejected with 400', wrongType.status === 400, `got ${wrongType.status}`);
-    const unknown = await patch('/me/card', cookie, { themeKey: 'midnight' });
+    const unknown = await patch('/me/card', cookie, { bogusField: 'x' });
     check('unknown field rejected with 400', unknown.status === 400, `got ${unknown.status}`);
+
+    // MZ-008: themeKey is editable — unknown keys rejected, valid keys accepted
+    const badTheme = await patch('/me/card', cookie, { themeKey: 'neon' });
+    check('unknown theme rejected with 400', badTheme.status === 400, `got ${badTheme.status}`);
+    const goodTheme = await patch('/me/card', cookie, { themeKey: 'forest' });
+    check('valid theme accepted (MZ-008)', goodTheme.status === 200, `got ${goodTheme.status}`);
+    await patch('/me/card', cookie, { themeKey: 'graphite' });
 
     // Nullable optional field can be cleared
     const cleared = await patch('/me/card', cookie, { phone: null });

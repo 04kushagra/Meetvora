@@ -27,6 +27,19 @@ const MAX_LINKS = 20;
 const MAX_LABEL = 80;
 const MAX_URL = 2048;
 const LINK_SCHEMES = new Set(['http:', 'https:', 'mailto:', 'tel:']);
+/** Display name bound lives on users (MZ-006 extension for the reference editor). */
+const MAX_NAME = 120;
+/** The eight predefined card themes (MZ-008); mirrored in database/migrations/0002 and web themes.ts. */
+const CARD_THEME_KEYS = [
+  'graphite',
+  'paper',
+  'forest',
+  'plum',
+  'ocean',
+  'midnight',
+  'sand',
+  'coral',
+] as const;
 
 interface CardRow {
   id: string;
@@ -98,16 +111,40 @@ export class CardService {
     return rows;
   }
 
-  /** Apply a partial, whitelisted update with length/URL validation. */
+  /** Apply a partial, whitelisted update with length/URL validation (MZ-006/MZ-008). */
   async patchCard(ownerId: string, input: unknown): Promise<Record<string, unknown>> {
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
       throw new BadRequestException('Request body must be a JSON object');
     }
     const entries = Object.entries(input as Record<string, unknown>);
+
+    // displayName lives on users; themeKey and the rest on cards.
+    let displayName: string | undefined;
+    const cardSets: { column: string; value: unknown }[] = [];
     for (const [key, value] of entries) {
+      if (key === 'displayName') {
+        if (value === null) throw new BadRequestException('displayName cannot be null');
+        if (typeof value !== 'string') throw new BadRequestException('displayName must be a string');
+        const trimmed = value.trim();
+        if (!trimmed) throw new BadRequestException('displayName must not be empty');
+        if (trimmed.length > MAX_NAME) {
+          throw new BadRequestException(`displayName must be at most ${MAX_NAME} characters`);
+        }
+        displayName = trimmed;
+        continue;
+      }
+      if (key === 'themeKey') {
+        if (value === null) throw new BadRequestException('themeKey cannot be null');
+        if (typeof value !== 'string' || !(CARD_THEME_KEYS as readonly string[]).includes(value)) {
+          throw new BadRequestException('Unknown theme');
+        }
+        cardSets.push({ column: 'theme_key', value });
+        continue;
+      }
       if (!ALLOWED_FIELDS.has(key)) throw new BadRequestException(`Unknown field: ${key}`);
       if (value === null) {
         if (!NULLABLE.has(key)) throw new BadRequestException(`${key} cannot be null`);
+        cardSets.push({ column: toSnake(key), value: null });
         continue;
       }
       if (typeof value !== 'string') throw new BadRequestException(`${key} must be a string`);
@@ -117,22 +154,41 @@ export class CardService {
       if (URL_FIELDS.has(key) && value !== '' && !isHttpUrl(value)) {
         throw new BadRequestException(`${key} must be an http(s) URL`);
       }
+      cardSets.push({ column: toSnake(key), value });
     }
 
-    if (entries.length > 0) {
-      const sets: string[] = [];
-      const values: unknown[] = [ownerId];
-      for (const [key, value] of entries) {
-        values.push(value);
-        sets.push(`${toSnake(key)} = $${values.length}`);
+    if (displayName !== undefined || cardSets.length > 0) {
+      const client = await getPool().connect();
+      try {
+        await client.query('BEGIN');
+        if (displayName !== undefined) {
+          const users = await client.query('UPDATE users SET display_name = $1 WHERE id = $2', [
+            displayName,
+            ownerId,
+          ]);
+          if (!users.rowCount) throw new NotFoundException('User not found');
+        }
+        if (cardSets.length > 0) {
+          const values: unknown[] = [ownerId];
+          const sets = cardSets.map((s) => {
+            values.push(s.value);
+            return `${s.column} = $${values.length}`;
+          });
+          const result = await client.query(
+            `UPDATE cards SET ${sets.join(', ')}, updated_at = now()
+              WHERE user_id = $1
+              RETURNING id`,
+            values,
+          );
+          if (!result.rowCount) throw new NotFoundException('Card not found');
+        }
+        await client.query('COMMIT');
+      } catch (err) {
+        await client.query('ROLLBACK');
+        throw err;
+      } finally {
+        client.release();
       }
-      const result = await getPool().query(
-        `UPDATE cards SET ${sets.join(', ')}, updated_at = now()
-          WHERE user_id = $1
-          RETURNING id`,
-        values,
-      );
-      if (!result.rowCount) throw new NotFoundException('Card not found');
     }
     return this.getOwnedCard(ownerId);
   }

@@ -1,4 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import { colors, radii, shadow } from './theme';
+import { Btn, Field, Icon } from './ui';
+import { navigate } from './router';
 import { useAuth } from './auth';
 
 export default function Login() {
@@ -22,62 +25,127 @@ export default function Login() {
   }
 
   return (
-    <section style={{ maxWidth: '22rem', margin: '0 auto', textAlign: 'left' }}>
-      <h2>Sign in</h2>
-      <p style={{ color: '#555' }}>Manage your card, availability and bookings.</p>
-      <form onSubmit={onSubmit} noValidate>
-        <label htmlFor="login-email" style={{ display: 'block', marginBottom: '0.25rem' }}>
-          Email
-        </label>
-        <input
-          id="login-email"
-          data-testid="login-email"
-          type="email"
-          autoComplete="email"
-          required
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          style={{ width: '100%', padding: '0.5rem', marginBottom: '0.75rem' }}
-        />
-        <label htmlFor="login-password" style={{ display: 'block', marginBottom: '0.25rem' }}>
-          Password
-        </label>
-        <input
-          id="login-password"
-          data-testid="login-password"
-          type="password"
-          autoComplete="current-password"
-          required
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          style={{ width: '100%', padding: '0.5rem', marginBottom: '0.75rem' }}
-        />
-        {error && (
-          <p
-            role="alert"
-            data-testid="login-error"
-            style={{ color: '#b00020', marginBottom: '0.75rem' }}
-          >
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          data-testid="login-submit"
-          disabled={busy}
+    <main
+      data-testid="login-page"
+      style={{
+        minHeight: '100vh',
+        background: colors.cream,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '2rem 1.25rem',
+      }}
+    >
+      <section
+        style={{
+          width: '100%',
+          maxWidth: '24rem',
+          background: colors.surface,
+          border: `1px solid ${colors.border}`,
+          borderRadius: radii.xl,
+          boxShadow: shadow.pop,
+          padding: '2rem 1.75rem',
+          textAlign: 'left',
+        }}
+      >
+        <span
           style={{
-            width: '100%',
-            padding: '0.6rem',
-            background: '#1a73e8',
-            color: '#fff',
-            border: 'none',
-            borderRadius: '4px',
-            cursor: busy ? 'wait' : 'pointer',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: '0.55rem',
+            fontWeight: 700,
+            color: colors.text,
+            marginBottom: '1.2rem',
           }}
         >
-          {busy ? 'Signing in…' : 'Sign in'}
-        </button>
-      </form>
-    </section>
+          <span
+            aria-hidden="true"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 30,
+              height: 30,
+              borderRadius: radii.sm,
+              background: colors.primary,
+              color: '#fff',
+              fontWeight: 800,
+              fontSize: 15,
+            }}
+          >
+            M
+          </span>
+          Meetvora
+        </span>
+        <h2 style={{ fontSize: '1.45rem', color: colors.text }}>Sign in</h2>
+        <p style={{ color: colors.muted, fontSize: '0.93rem', margin: '0.4rem 0 1.3rem' }}>
+          Manage your card, availability and bookings.
+        </p>
+        <form onSubmit={onSubmit} noValidate>
+          <div style={{ marginBottom: '0.9rem' }}>
+            <Field
+              label="Email"
+              id="login-email"
+              data-testid="login-email"
+              type="email"
+              autoComplete="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          <div style={{ marginBottom: '1rem' }}>
+            <Field
+              label="Password"
+              id="login-password"
+              data-testid="login-password"
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </div>
+          {error && (
+            <p
+              role="alert"
+              data-testid="login-error"
+              style={{
+                color: colors.danger,
+                background: '#fdecea',
+                border: '1px solid #f6c8c3',
+                borderRadius: radii.sm,
+                padding: '0.55rem 0.7rem',
+                fontSize: '0.88rem',
+                marginBottom: '0.9rem',
+              }}
+            >
+              {error}
+            </p>
+          )}
+          <Btn
+            type="submit"
+            data-testid="login-submit"
+            disabled={busy}
+            style={{ width: '100%', padding: '0.7rem', cursor: busy ? 'wait' : 'pointer' }}
+          >
+            {busy ? 'Signing in…' : 'Sign in'}
+          </Btn>
+        </form>
+        <p style={{ marginTop: '1.1rem', fontSize: '0.85rem', color: colors.muted }}>
+          <a
+            href="/"
+            onClick={(e) => {
+              e.preventDefault();
+              navigate('/');
+            }}
+            style={{ color: colors.primary, textDecoration: 'none', display: 'inline-flex', gap: '0.3rem', alignItems: 'center' }}
+          >
+            <Icon name="chevronRight" size={14} style={{ transform: 'rotate(180deg)' }} /> Back to
+            home
+          </a>
+        </p>
+      </section>
+    </main>
   );
 }

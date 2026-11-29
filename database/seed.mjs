@@ -33,7 +33,7 @@ try {
     `INSERT INTO cards (user_id, headline, company, bio, phone, website, location, theme_key, is_published)
      VALUES ($1, 'Product Designer & Founder', 'Meetvora Labs',
              'Designing delightful meeting experiences. Available for consultations.',
-             '+91-9876543210', 'https://meetvora.example', 'Mumbai, India', 'classic', TRUE)
+             '+91-9876543210', 'https://meetvora.example', 'Mumbai, India', 'graphite', TRUE)
      ON CONFLICT (user_id) DO UPDATE
        SET headline = EXCLUDED.headline, company = EXCLUDED.company, bio = EXCLUDED.bio,
            phone = EXCLUDED.phone, website = EXCLUDED.website, location = EXCLUDED.location,

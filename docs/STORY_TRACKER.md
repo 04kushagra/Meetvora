@@ -14,7 +14,7 @@
 | [MZ-005](stories/EPIC-02/MZ-005.md) | EPIC-02 | Owner authorization | P0 | Done | — | SessionGuard identity-only scoping proven by `test:authz` 8/8: 401 anon, cross-owner booking/lead/email reads blocked both directions, client `owner_id` ignored, fixture route gated to NODE_ENV=test |
 | [MZ-006](stories/EPIC-03/MZ-006.md) | EPIC-03 | Edit card details | P0 | Done | — | `GET/PATCH /me/card` (whitelist+length+http(s) URL validation) + public-safe `GET /public/cards/:handle`; `test:card` 13/13 incl. persistence, 400s, unpublished/unknown 404, case-insensitive handle |
 | [MZ-007](stories/EPIC-03/MZ-007.md) | EPIC-03 | Manage and reorder social links | P0 | Done | — | `PUT /me/card/links` atomic replace (array order → `position`, ≤20 links, http(s)/mailto/tel URLs) + `LinksManager` UI with drag-and-drop and ▲/▼ keyboard alternative; `test:links` 14/14, `test:links:ui` 7/7 (Playwright), regression `test:card` 13/13 + `test:authz` 8/8 + `test:auth` 23/23 + `test:ui` 8/8, lint/typecheck clean |
-| [MZ-008](stories/EPIC-03/MZ-008.md) | EPIC-03 | Select eight card themes | P0 | To do | — | — |
+| [MZ-008](stories/EPIC-03/MZ-008.md) | EPIC-03 | Select eight card themes | P0 | Done | — | 8 themes synced across migration/API/web; live preview + persisted PATCH; public card renders saved theme; `test:theme:ui` 24/24 (contrast ≥4.5 each, reload, 390px), `test:card` 15/15; regressions + lint/typecheck/build clean |
 | [MZ-009](stories/EPIC-03/MZ-009.md) | EPIC-03 | Public card and contact save | P0 | To do | — | — |
 | [MZ-010](stories/EPIC-04/MZ-010.md) | EPIC-04 | Resolve unique personal handles | P0 | To do | — | — |
 | [MZ-011](stories/EPIC-04/MZ-011.md) | EPIC-04 | Copy link and show QR code | P0 | To do | — | — |

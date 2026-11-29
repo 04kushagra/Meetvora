@@ -34,7 +34,8 @@ async function main() {
     page.on('pageerror', (err) => console.error(`page error: ${err.message}`));
 
     // 1. Private dashboard is gated: anonymous visitors see the login form.
-    await page.goto(WEB, { waitUntil: 'networkidle' });
+    //    (Root / is the landing page since the redesign; sign-in lives at /login.)
+    await page.goto(`${WEB}/login`, { waitUntil: 'networkidle' });
     const loginVisible = await page.getByTestId('login-email').isVisible();
     check('anonymous visitor is shown the login form', loginVisible);
     check(
@@ -62,8 +63,9 @@ async function main() {
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
     await page.getByTestId('dashboard-private').waitFor({ state: 'visible' });
-    const heading = (await page.getByRole('heading', { name: /Hi, Priya/ }).count()) === 1;
-    check('valid login opens the dashboard for Priya', heading);
+    const tabSelected = await page.getByTestId('tab-my-card').getAttribute('aria-selected');
+    const priyaUrl = ((await page.getByTestId('card-url').textContent()) ?? '').includes('priya');
+    check('valid login opens the dashboard for Priya', tabSelected === 'true' && priyaUrl);
 
     // 4. Refresh retains the authenticated state (server-side session cookie).
     await page.reload({ waitUntil: 'networkidle' });

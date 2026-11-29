@@ -23,6 +23,8 @@ type AuthContextValue = {
   user: SessionUser | null;
   login: (email: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  /** Re-read the session user (e.g. after the display name is edited). */
+  refreshUser: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -83,9 +85,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('anonymous');
   }, []);
 
+  const refreshUser = useCallback(async () => {
+    try {
+      const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
+      const data: { user?: SessionUser } | null = res.ok ? await res.json() : null;
+      if (data?.user) {
+        setUser(data.user);
+        setStatus('authenticated');
+      }
+    } catch {
+      // keep the current session view on transient errors
+    }
+  }, []);
+
   const value = useMemo(
-    () => ({ status, user, login, logout }),
-    [status, user, login, logout],
+    () => ({ status, user, login, logout, refreshUser }),
+    [status, user, login, logout, refreshUser],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

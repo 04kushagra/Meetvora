@@ -63,8 +63,8 @@ async function main() {
     page = await browser.newPage();
     page.on('pageerror', (err) => console.error(`page error: ${err.message}`));
 
-    // Login (same flow as MZ-004 e2e)
-    await page.goto(WEB, { waitUntil: 'networkidle' });
+    // Login (same flow as MZ-004 e2e; sign-in lives at /login since the redesign)
+    await page.goto(`${WEB}/login`, { waitUntil: 'networkidle' });
     await page.getByTestId('login-email').fill(EMAIL);
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();

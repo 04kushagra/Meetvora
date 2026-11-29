@@ -7,24 +7,34 @@ import {
   type DragEvent,
   type FormEvent,
 } from 'react';
+import { colors, radii } from './theme';
+import { Btn, Icon } from './ui';
 
 type LinkItem = { id?: string; label: string; url: string };
 
 const rowStyle: CSSProperties = {
   display: 'flex',
-  gap: '0.4rem',
+  gap: '0.5rem',
   alignItems: 'center',
-  padding: '0.35rem 0',
+  padding: '0.45rem 0.55rem',
 };
 
-const inputStyle: CSSProperties = { padding: '0.35rem', border: '1px solid #ccc', borderRadius: '4px' };
+const inputStyle: CSSProperties = {
+  padding: '0.4rem 0.55rem',
+  border: `1px solid ${colors.borderStrong}`,
+  borderRadius: radii.sm,
+  background: colors.surface,
+};
 
 const iconBtn: CSSProperties = {
-  border: '1px solid #ccc',
-  background: '#fff',
-  borderRadius: '4px',
+  border: `1px solid ${colors.border}`,
+  background: colors.surface,
+  color: colors.muted,
+  borderRadius: radii.sm,
   cursor: 'pointer',
-  padding: '0.2rem 0.45rem',
+  padding: '0.25rem 0.5rem',
+  display: 'inline-flex',
+  alignItems: 'center',
 };
 
 /**
@@ -117,16 +127,30 @@ export default function LinksManager() {
     };
   }
 
-  if (loading) return <p data-testid="links-loading">Loading links…</p>;
+  if (loading) return <p data-testid="links-loading" style={{ color: colors.muted }}>Loading links…</p>;
 
   return (
-    <section data-testid="links-manager" style={{ marginTop: '1.5rem', textAlign: 'left' }}>
-      <h3>Social links</h3>
-      <p style={{ color: '#555', fontSize: '0.85rem' }}>
-        Drag to reorder, or use the ▲/▼ buttons (keyboard accessible).
-      </p>
+    <section data-testid="links-manager" style={{ textAlign: 'left' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          marginBottom: '0.35rem',
+        }}
+      >
+        <div>
+          <h3 style={{ fontSize: '1rem', color: colors.text, margin: 0 }}>
+            Links (socials, portfolios)
+          </h3>
+          <p style={{ color: colors.muted, fontSize: '0.83rem', margin: '0.2rem 0 0' }}>
+            Drag to reorder, or use the ▲/▼ buttons (keyboard accessible).
+          </p>
+        </div>
+      </div>
       {error && (
-        <p role="alert" data-testid="links-error" style={{ color: '#b00020' }}>
+        <p role="alert" data-testid="links-error" style={{ color: colors.danger, fontSize: '0.88rem' }}>
           {error}
         </p>
       )}
@@ -139,9 +163,15 @@ export default function LinksManager() {
             onDragStart={onDragStart(i)}
             onDragOver={(e) => e.preventDefault()}
             onDrop={() => onDrop(i)}
-            style={{ ...rowStyle, border: '1px dashed #ddd', borderRadius: '4px', marginBottom: '0.3rem' }}
+            style={{
+              ...rowStyle,
+              border: `1px solid ${colors.border}`,
+              borderRadius: radii.md,
+              marginBottom: '0.4rem',
+              background: colors.surface,
+            }}
           >
-            <span aria-hidden="true" style={{ cursor: 'grab', color: '#999' }}>
+            <span aria-hidden="true" style={{ cursor: 'grab', color: colors.faint }}>
               ⠿
             </span>
             <input
@@ -184,7 +214,7 @@ export default function LinksManager() {
               type="button"
               data-testid="link-remove"
               aria-label={`Remove ${link.label}`}
-              style={{ ...iconBtn, color: '#b00020' }}
+              style={{ ...iconBtn, color: colors.danger }}
               onClick={() => remove(i)}
             >
               ✕
@@ -192,12 +222,12 @@ export default function LinksManager() {
           </li>
         ))}
       </ul>
-      <form onSubmit={addLink} data-testid="link-add-form" style={{ display: 'flex', gap: '0.4rem', marginTop: '0.5rem' }}>
+      <form onSubmit={addLink} data-testid="link-add-form" style={{ display: 'flex', gap: '0.5rem', marginTop: '0.6rem', flexWrap: 'wrap' }}>
         <input
           aria-label="New link label"
           data-testid="new-link-label"
           placeholder="Label"
-          style={inputStyle}
+          style={{ ...inputStyle, flex: '0 1 10rem' }}
           value={draft.label}
           onChange={(e) => setDraft({ ...draft, label: e.target.value })}
         />
@@ -205,13 +235,13 @@ export default function LinksManager() {
           aria-label="New link URL"
           data-testid="new-link-url"
           placeholder="https://…"
-          style={inputStyle}
+          style={{ ...inputStyle, flex: '1 1 14rem' }}
           value={draft.url}
           onChange={(e) => setDraft({ ...draft, url: e.target.value })}
         />
-        <button type="submit" data-testid="link-add" style={{ ...iconBtn, background: '#1a73e8', color: '#fff' }}>
-          Add
-        </button>
+        <Btn type="submit" data-testid="link-add" size="sm">
+          <Icon name="plus" size={14} /> Add
+        </Btn>
       </form>
     </section>
   );
