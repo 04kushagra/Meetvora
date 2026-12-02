@@ -2,6 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { colors, radii, shadow } from './theme';
 import { Btn, EmptyState, Icon, Panel, SectionTitle } from './ui';
 import { cardUrl } from './router';
+import { copyText } from './clipboard';
 import { useAuth } from './auth';
 import CardEditor from './CardEditor';
 
@@ -316,18 +317,14 @@ function EmailsPanel() {
 export default function Dashboard() {
   const { user, logout } = useAuth();
   const [tab, setTab] = useState<TabKey>('my-card');
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
 
   const canonical = user ? cardUrl(user.handle) : '';
 
   const copyLink = useCallback(async () => {
-    try {
-      await navigator.clipboard.writeText(canonical);
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      setCopied(false);
-    }
+    const ok = await copyText(canonical);
+    setCopyState(ok ? 'copied' : 'error');
+    window.setTimeout(() => setCopyState('idle'), 2000);
   }, [canonical]);
 
   const openCard = useCallback(() => {
@@ -410,9 +407,17 @@ export default function Dashboard() {
         </span>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginLeft: 'auto' }}>
-          <Btn variant="outline" size="sm" data-testid="copy-link" onClick={() => void copyLink()}>
-            <Icon name={copied ? 'check' : 'copy'} size={15} />
-            <span className="hide-mobile">{copied ? 'Copied!' : 'Copy link'}</span>
+          <Btn
+            variant="outline"
+            size="sm"
+            data-testid="copy-link"
+            disabled={!canonical}
+            onClick={() => void copyLink()}
+          >
+            <Icon name={copyState === 'copied' ? 'check' : 'copy'} size={15} />
+            <span className="hide-mobile" role="status" aria-live="polite" data-testid="copy-feedback">
+              {copyState === 'copied' ? 'Copied!' : copyState === 'error' ? 'Copy failed' : 'Copy link'}
+            </span>
           </Btn>
           <Btn variant="outline" size="sm" data-testid="view-card" onClick={openCard}>
             <Icon name="external" size={15} />

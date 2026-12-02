@@ -17,7 +17,7 @@
 | [MZ-008](stories/EPIC-03/MZ-008.md) | EPIC-03 | Select eight card themes | P0 | Done | — | 8 themes synced across migration/API/web; live preview + persisted PATCH; public card renders saved theme; `test:theme:ui` 24/24 (contrast ≥4.5 each, reload, 390px), `test:card` 15/15; regressions + lint/typecheck/build clean |
 | [MZ-009](stories/EPIC-03/MZ-009.md) | EPIC-03 | Public card and contact save | P0 | Done | — | Anonymous public card + vCard 3.0 download (`<handle>.vcf`) + `POST /public/cards/:handle/events` tracking `card_save` only; unknown/unpublished 404; `test:public` 14/14, `test:public:ui` 11/11; regressions + lint/typecheck/build clean |
 | [MZ-010](stories/EPIC-04/MZ-010.md) | EPIC-04 | Resolve unique personal handles | P0 | Done | — | Handle edit via PATCH /me/card: lowercase normalization, 3–30 format, reserved terms 400, CITEXT uniqueness → 409; `/#/handle` + `/handle` aliases; `test:handle` 21/21, `test:handle:ui` 12/12; regressions + lint/typecheck/build clean |
-| [MZ-011](stories/EPIC-04/MZ-011.md) | EPIC-04 | Copy link and show QR code | P0 | To do | — | — |
+| [MZ-011](stories/EPIC-04/MZ-011.md) | EPIC-04 | Copy link and show QR code | P0 | Done | — | Single `cardUrl` feeds header/copy/QR/share; clipboard helper with execCommand fallback + success/error status; QR SVG data-url/label match; public Web Share + clipboard fallback; `test:share:ui` 12/12; regressions + lint/typecheck/build clean |
 | [MZ-012](stories/EPIC-05/MZ-012.md) | EPIC-05 | Weekly availability editor | P0 | To do | — | — |
 | [MZ-013](stories/EPIC-05/MZ-013.md) | EPIC-05 | Meeting types 30/45/60 | P0 | To do | — | — |
 | [MZ-014](stories/EPIC-05/MZ-014.md) | EPIC-05 | Generate timezone-correct slots | P0 | To do | — | — |

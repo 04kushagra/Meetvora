@@ -4,6 +4,7 @@ import { Avatar, Btn, Icon } from './ui';
 import { themeByKey } from './themes';
 import { cardUrl, navigate } from './router';
 import { buildVCard } from './vcard';
+import { copyText } from './clipboard';
 
 type PublicLink = { label: string; url: string };
 type PublicCardData = {
@@ -61,7 +62,7 @@ export default function PublicCard({ handle }: { handle: string }) {
         await navigator.share(payload);
         return;
       }
-      await navigator.clipboard.writeText(canonical);
+      if (!(await copyText(canonical))) throw new Error('copy failed');
       setFeedback('Link copied!');
     } catch {
       setFeedback('Could not share — copy the link manually.');
