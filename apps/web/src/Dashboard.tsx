@@ -4,6 +4,7 @@ import { Btn, EmptyState, Icon, Panel, SectionTitle } from './ui';
 import { cardUrl } from './router';
 import { copyText } from './clipboard';
 import AvailabilityEditor from './AvailabilityEditor';
+import MeetingTypesEditor from './MeetingTypesEditor';
 import { useAuth } from './auth';
 import CardEditor from './CardEditor';
 
@@ -54,30 +55,7 @@ function AvailabilityPanel() {
   return (
     <div style={{ display: 'grid', gap: '1.2rem' }}>
       <AvailabilityEditor />
-      <Panel>
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '1rem',
-            flexWrap: 'wrap',
-          }}
-        >
-          <div>
-            <SectionTitle icon="calendar">Meeting types</SectionTitle>
-            <p style={{ color: colors.muted, fontSize: '0.9rem', marginTop: '0.35rem' }}>
-              What visitors can book from your card.
-            </p>
-          </div>
-          <Btn variant="outline" size="sm" disabled>
-            <Icon name="plus" size={15} /> Add
-          </Btn>
-        </div>
-        <div style={{ marginTop: '1rem' }}>
-          <EmptyState icon="calendar" message="Meeting types (15/30/60 min) arrive with scheduling." />
-        </div>
-      </Panel>
+      <MeetingTypesEditor />
     </div>
   );
 }
