@@ -3,6 +3,7 @@ import { colors, radii, shadow } from './theme';
 import { Btn, EmptyState, Icon, Panel, SectionTitle } from './ui';
 import { cardUrl } from './router';
 import { copyText } from './clipboard';
+import AvailabilityEditor from './AvailabilityEditor';
 import { useAuth } from './auth';
 import CardEditor from './CardEditor';
 
@@ -49,19 +50,10 @@ function LogoMark() {
 /* Data-backed versions arrive with their stories (MZ-012…MZ-027); these
    mirror the reference layouts with honest empty states. */
 
-function AvailabilityPanel({ timezone }: { timezone: string }) {
+function AvailabilityPanel() {
   return (
     <div style={{ display: 'grid', gap: '1.2rem' }}>
-      <Panel>
-        <SectionTitle icon="clock">Weekly hours</SectionTitle>
-        <p style={{ color: colors.muted, fontSize: '0.9rem', margin: '0.4rem 0 1rem' }}>
-          Times in {timezone}. Visitors see slots converted to their own timezone automatically.
-        </p>
-        <EmptyState
-          icon="clock"
-          message="The weekly hours editor arrives with the scheduling build — Mon–Fri, 09:00–18:00 to start."
-        />
-      </Panel>
+      <AvailabilityEditor />
       <Panel>
         <div
           style={{
@@ -338,7 +330,7 @@ export default function Dashboard() {
       case 'my-card':
         return <CardEditor />;
       case 'availability':
-        return <AvailabilityPanel timezone={timezone} />;
+        return <AvailabilityPanel />;
       case 'bookings':
         return <BookingsPanel />;
       case 'leads':
