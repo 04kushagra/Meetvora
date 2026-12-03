@@ -5,6 +5,7 @@ import { themeByKey } from './themes';
 import { cardUrl, navigate } from './router';
 import { buildVCard } from './vcard';
 import { copyText } from './clipboard';
+import BookingSlots from './BookingSlots';
 
 type PublicLink = { label: string; url: string };
 type PublicCardData = {
@@ -231,6 +232,9 @@ export default function PublicCard({ handle }: { handle: string }) {
             </div>
           )}
         </div>
+
+        {/* MZ-014 timezone-correct slot picker (booking submission: MZ-015) */}
+        <BookingSlots handle={card.handle} theme={theme} />
 
         {/* MZ-009 save contact + MZ-011 share (mobile + desktop) */}
         <div

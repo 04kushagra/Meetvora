@@ -4,6 +4,7 @@ import { AuthModule } from './auth/auth.module';
 import { AvailabilityModule } from './availability/availability.module';
 import { CardModule } from './card/card.module';
 import { MeetingTypesModule } from './meeting-types/meeting-types.module';
+import { SlotsModule } from './slots/slots.module';
 import { config } from './config';
 import { OwnerScopeFixtureController } from './fixture/owner-scope.controller';
 
@@ -12,7 +13,7 @@ const testControllers =
   config.nodeEnv === 'test' ? [OwnerScopeFixtureController] : [];
 
 @Module({
-  imports: [AuthModule, CardModule, AvailabilityModule, MeetingTypesModule],
+  imports: [AuthModule, CardModule, AvailabilityModule, MeetingTypesModule, SlotsModule],
   controllers: [AppController, ...testControllers],
 })
 export class AppModule {}
