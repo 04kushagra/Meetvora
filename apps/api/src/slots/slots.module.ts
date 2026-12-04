@@ -5,5 +5,6 @@ import { SlotsService } from './slots.service';
 @Module({
   controllers: [SlotsController],
   providers: [SlotsService],
+  exports: [SlotsService],
 })
 export class SlotsModule {}

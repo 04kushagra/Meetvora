@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { AvailabilityModule } from './availability/availability.module';
+import { BookingsModule } from './bookings/bookings.module';
 import { CardModule } from './card/card.module';
 import { MeetingTypesModule } from './meeting-types/meeting-types.module';
 import { SlotsModule } from './slots/slots.module';
@@ -13,7 +14,14 @@ const testControllers =
   config.nodeEnv === 'test' ? [OwnerScopeFixtureController] : [];
 
 @Module({
-  imports: [AuthModule, CardModule, AvailabilityModule, MeetingTypesModule, SlotsModule],
+  imports: [
+    AuthModule,
+    CardModule,
+    AvailabilityModule,
+    MeetingTypesModule,
+    SlotsModule,
+    BookingsModule,
+  ],
   controllers: [AppController, ...testControllers],
 })
 export class AppModule {}

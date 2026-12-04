@@ -1,9 +1,20 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { radii } from './theme';
 import type { CardTheme } from './themes';
 
 type MeetingType = { id: string; title: string; durationMinutes: number };
 type Slot = { startAt: string; endAt: string };
+type CreatedBooking = {
+  reference: string;
+  status: 'confirmed';
+  startAt: string;
+  endAt: string;
+  timezone: string;
+  durationMinutes: number;
+  meetingType: { id: string; title: string };
+};
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const COMMON_ZONES = [
   'UTC',
@@ -60,6 +71,15 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
   const [slots, setSlots] = useState<Slot[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Slot | null>(null);
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [note, setNote] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [slotError, setSlotError] = useState<string | null>(null);
+  const [confirmed, setConfirmed] = useState<CreatedBooking | null>(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
     fetch(`/api/v1/public/cards/${encodeURIComponent(handle)}/meeting-types`)
@@ -100,7 +120,75 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
         setStatus('error');
       });
     return () => controller.abort();
-  }, [handle, duration, date, timezone]);
+  }, [handle, duration, date, timezone, refreshKey]);
+
+  useEffect(() => {
+    setSelected(null);
+    setFormError(null);
+    setSlotError(null);
+  }, [duration, date, timezone]);
+
+  const selectedType = types.find((type) => type.durationMinutes === duration) ?? null;
+
+  async function submitBooking(event: FormEvent) {
+    event.preventDefault();
+    if (!selected || !selectedType) return;
+    const trimmedName = name.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedName) {
+      setFormError('Please enter your name.');
+      return;
+    }
+    if (!EMAIL_RE.test(trimmedEmail)) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    setSubmitting(true);
+    setFormError(null);
+    setSlotError(null);
+    try {
+      const res = await fetch(`/api/v1/public/cards/${encodeURIComponent(handle)}/bookings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: trimmedName,
+          email: trimmedEmail,
+          note: note.trim() || undefined,
+          meetingTypeId: selectedType.id,
+          startAt: selected.startAt,
+          timezone,
+        }),
+      });
+      const data: {
+        booking?: CreatedBooking;
+        message?: unknown;
+        error?: unknown;
+      } = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409) {
+          setSelected(null);
+          setSlotError('That time was just taken. Please pick another slot.');
+          setRefreshKey((key) => key + 1);
+        } else {
+          setFormError(
+            typeof data.message === 'string' ? data.message : 'Could not create the booking.',
+          );
+        }
+        return;
+      }
+      if (data.booking) {
+        setConfirmed(data.booking);
+        setSelected(null);
+        setName('');
+        setEmail('');
+        setNote('');
+      }
+    } catch {
+      setFormError('Could not create the booking. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   const zones = useMemo(() => [detected, ...COMMON_ZONES].filter((z, i, all) => all.indexOf(z) === i), [detected]);
 
@@ -117,122 +205,301 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
         color: theme.text,
       }}
     >
-      <h2 style={{ fontSize: '1.05rem', margin: 0 }}>Book a meeting</h2>
-      <p style={{ color: theme.muted, fontSize: '0.86rem', margin: '0.3rem 0 0.9rem' }}>
-        Pick a duration, date and timezone. Times are shown in {timezone}.
-      </p>
-
-      {types.length > 0 ? (
+      {confirmed ? (
+        <div data-testid="booking-confirm">
+          <h2 style={{ fontSize: '1.05rem', margin: 0 }}>You&apos;re booked!</h2>
+          <p style={{ color: theme.muted, fontSize: '0.88rem', margin: '0.35rem 0 0.9rem' }}>
+            Your {confirmed.durationMinutes}-minute {confirmed.meetingType.title} is confirmed.
+          </p>
+          <p data-testid="booking-confirm-when" style={{ fontSize: '0.95rem', margin: '0 0 0.5rem' }}>
+            <strong>{dateInZone(confirmed.startAt, confirmed.timezone)}</strong> ·{' '}
+            {timeInZone(confirmed.startAt, confirmed.timezone)} ({confirmed.timezone})
+          </p>
+          <p style={{ fontSize: '0.9rem', margin: '0 0 0.5rem' }}>
+            Reference:{' '}
+            <strong data-testid="booking-reference" style={{ fontFamily: 'monospace' }}>
+              {confirmed.reference}
+            </strong>
+          </p>
+          <p style={{ fontSize: '0.9rem', margin: '0 0 1rem' }}>
+            Confirmation state: <strong>{confirmed.status}</strong>
+          </p>
+          <button
+            type="button"
+            data-testid="booking-another"
+            onClick={() => {
+              setConfirmed(null);
+              setRefreshKey((key) => key + 1);
+            }}
+            style={{
+              background: theme.accent,
+              border: `1px solid ${theme.accent}`,
+              color: '#fff',
+              borderRadius: radii.sm,
+              padding: '0.45rem 0.85rem',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Book another time
+          </button>
+        </div>
+      ) : (
         <>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-            {types.map((type) => {
-              const active = type.durationMinutes === duration;
-              return (
-                <button
-                  key={type.id}
-                  type="button"
-                  data-testid={`booking-type-${type.durationMinutes}`}
-                  aria-pressed={active}
-                  onClick={() => setDuration(type.durationMinutes)}
+          <h2 style={{ fontSize: '1.05rem', margin: 0 }}>Book a meeting</h2>
+          <p style={{ color: theme.muted, fontSize: '0.86rem', margin: '0.3rem 0 0.9rem' }}>
+            Pick a duration, date and timezone. Times are shown in {timezone}.
+          </p>
+
+          {types.length > 0 ? (
+            <>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                {types.map((type) => {
+                  const active = type.durationMinutes === duration;
+                  return (
+                    <button
+                      key={type.id}
+                      type="button"
+                      data-testid={`booking-type-${type.durationMinutes}`}
+                      aria-pressed={active}
+                      onClick={() => setDuration(type.durationMinutes)}
+                      style={{
+                        background: active ? theme.accent : theme.bg,
+                        border: `1px solid ${active ? theme.accent : theme.border}`,
+                        color: active ? '#fff' : theme.text,
+                        borderRadius: radii.pill,
+                        padding: '0.38rem 0.85rem',
+                        fontSize: '0.86rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      {type.durationMinutes} min
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', marginTop: '0.8rem' }}>
+                <input
+                  type="date"
+                  aria-label="Meeting date"
+                  data-testid="booking-date"
+                  value={date}
+                  onChange={(e) => setDate(e.target.value)}
                   style={{
-                    background: active ? theme.accent : theme.bg,
-                    border: `1px solid ${active ? theme.accent : theme.border}`,
-                    color: active ? '#fff' : theme.text,
-                    borderRadius: radii.pill,
-                    padding: '0.38rem 0.85rem',
-                    fontSize: '0.86rem',
-                    fontWeight: 600,
-                    cursor: 'pointer',
+                    background: theme.bg,
+                    color: theme.text,
+                    border: `1px solid ${theme.border}`,
+                    borderRadius: radii.sm,
+                    padding: '0.4rem 0.55rem',
+                    colorScheme: theme.dark ? 'dark' : 'light',
+                  }}
+                />
+                <select
+                  aria-label="Timezone"
+                  data-testid="booking-timezone"
+                  value={timezone}
+                  onChange={(e) => setTimezone(e.target.value)}
+                  style={{
+                    background: theme.bg,
+                    color: theme.text,
+                    border: `1px solid ${theme.border}`,
+                    borderRadius: radii.sm,
+                    padding: '0.4rem 0.55rem',
+                    maxWidth: '100%',
                   }}
                 >
-                  {type.durationMinutes} min
-                </button>
-              );
-            })}
-          </div>
+                  {zones.map((zone) => (
+                    <option key={zone} value={zone}>
+                      {zone}
+                    </option>
+                  ))}
+                </select>
+              </div>
 
-          <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap', marginTop: '0.8rem' }}>
-            <input
-              type="date"
-              aria-label="Meeting date"
-              data-testid="booking-date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              style={{
-                background: theme.bg,
-                color: theme.text,
-                border: `1px solid ${theme.border}`,
-                borderRadius: radii.sm,
-                padding: '0.4rem 0.55rem',
-                colorScheme: theme.dark ? 'dark' : 'light',
-              }}
-            />
-            <select
-              aria-label="Timezone"
-              data-testid="booking-timezone"
-              value={timezone}
-              onChange={(e) => setTimezone(e.target.value)}
-              style={{
-                background: theme.bg,
-                color: theme.text,
-                border: `1px solid ${theme.border}`,
-                borderRadius: radii.sm,
-                padding: '0.4rem 0.55rem',
-                maxWidth: '100%',
-              }}
-            >
-              {zones.map((zone) => (
-                <option key={zone} value={zone}>
-                  {zone}
-                </option>
-              ))}
-            </select>
-          </div>
+              <div style={{ marginTop: '0.9rem' }} data-testid="booking-slots">
+                {status === 'loading' && (
+                  <p style={{ color: theme.muted, fontSize: '0.88rem' }}>Loading slots…</p>
+                )}
+                {status === 'error' && (
+                  <p
+                    role="alert"
+                    data-testid="booking-error"
+                    style={{ color: theme.accent, fontSize: '0.88rem' }}
+                  >
+                    {error}
+                  </p>
+                )}
+                {status === 'ready' && slots.length === 0 && (
+                  <p data-testid="booking-empty" style={{ color: theme.muted, fontSize: '0.88rem' }}>
+                    No slots on this date — try another day.
+                  </p>
+                )}
+                {status === 'ready' && slots.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                    {slots.map((slot) => {
+                      const isSelected = selected?.startAt === slot.startAt;
+                      return (
+                        <button
+                          key={slot.startAt}
+                          type="button"
+                          data-testid="booking-slot"
+                          data-start={slot.startAt}
+                          aria-pressed={isSelected}
+                          title={dateInZone(slot.startAt, timezone)}
+                          onClick={() => {
+                            setSelected(slot);
+                            setFormError(null);
+                            setSlotError(null);
+                          }}
+                          style={{
+                            background: isSelected ? theme.accent : theme.bg,
+                            border: `1px solid ${isSelected ? theme.accent : theme.border}`,
+                            color: isSelected ? '#fff' : theme.text,
+                            borderRadius: radii.sm,
+                            padding: '0.4rem 0.7rem',
+                            fontSize: '0.86rem',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          {timeInZone(slot.startAt, timezone)}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
 
-          <div style={{ marginTop: '0.9rem' }} data-testid="booking-slots">
-            {status === 'loading' && (
-              <p style={{ color: theme.muted, fontSize: '0.88rem' }}>Loading slots…</p>
-            )}
-            {status === 'error' && (
-              <p role="alert" data-testid="booking-error" style={{ color: theme.accent, fontSize: '0.88rem' }}>
-                {error}
-              </p>
-            )}
-            {status === 'ready' && slots.length === 0 && (
-              <p data-testid="booking-empty" style={{ color: theme.muted, fontSize: '0.88rem' }}>
-                No slots on this date — try another day.
-              </p>
-            )}
-            {status === 'ready' && slots.length > 0 && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
-                {slots.map((slot) => (
+              {slotError && (
+                <p
+                  role="alert"
+                  data-testid="booking-slot-error"
+                  style={{ color: theme.accent, fontSize: '0.88rem', marginTop: '0.8rem' }}
+                >
+                  {slotError}
+                </p>
+              )}
+
+              {selected && selectedType && (
+                <form
+                  data-testid="booking-form"
+                  onSubmit={(event) => void submitBooking(event)}
+                  style={{
+                    marginTop: '1rem',
+                    paddingTop: '0.9rem',
+                    borderTop: `1px solid ${theme.border}`,
+                    display: 'grid',
+                    gap: '0.7rem',
+                  }}
+                >
+                  <p style={{ fontSize: '0.9rem', margin: 0 }}>
+                    Selected: <strong>{dateInZone(selected.startAt, timezone)}</strong> ·{' '}
+                    {timeInZone(selected.startAt, timezone)} ({selectedType.durationMinutes} min)
+                  </p>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.6rem' }}>
+                    <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.82rem', color: theme.muted }}>
+                      Name
+                      <input
+                        type="text"
+                        required
+                        maxLength={120}
+                        autoComplete="name"
+                        data-testid="booking-name"
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        style={{
+                          background: theme.bg,
+                          color: theme.text,
+                          border: `1px solid ${theme.border}`,
+                          borderRadius: radii.sm,
+                          padding: '0.45rem 0.55rem',
+                          fontFamily: 'inherit',
+                        }}
+                      />
+                    </label>
+                    <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.82rem', color: theme.muted }}>
+                      Email
+                      <input
+                        type="email"
+                        required
+                        maxLength={254}
+                        autoComplete="email"
+                        data-testid="booking-email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        style={{
+                          background: theme.bg,
+                          color: theme.text,
+                          border: `1px solid ${theme.border}`,
+                          borderRadius: radii.sm,
+                          padding: '0.45rem 0.55rem',
+                          fontFamily: 'inherit',
+                        }}
+                      />
+                    </label>
+                  </div>
+                  <label style={{ display: 'grid', gap: '0.25rem', fontSize: '0.82rem', color: theme.muted }}>
+                    Note (optional)
+                    <textarea
+                      rows={2}
+                      maxLength={1000}
+                      data-testid="booking-note"
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      style={{
+                        background: theme.bg,
+                        color: theme.text,
+                        border: `1px solid ${theme.border}`,
+                        borderRadius: radii.sm,
+                        padding: '0.45rem 0.55rem',
+                        fontFamily: 'inherit',
+                        resize: 'vertical',
+                      }}
+                    />
+                  </label>
+                  <p style={{ color: theme.muted, fontSize: '0.78rem', margin: 0 }}>
+                    By booking, you agree to be contacted about this meeting. Your email is shared only
+                    with the host.
+                  </p>
+                  {formError && (
+                    <p
+                      role="alert"
+                      data-testid="booking-form-error"
+                      style={{ color: theme.accent, fontSize: '0.88rem', margin: 0 }}
+                    >
+                      {formError}
+                    </p>
+                  )}
                   <button
-                    key={slot.startAt}
-                    type="button"
-                    data-testid="booking-slot"
-                    data-start={slot.startAt}
-                    title={dateInZone(slot.startAt, timezone)}
+                    type="submit"
+                    data-testid="booking-submit"
+                    disabled={submitting}
                     style={{
-                      background: theme.bg,
-                      border: `1px solid ${theme.border}`,
-                      color: theme.text,
+                      justifySelf: 'start',
+                      background: theme.accent,
+                      border: `1px solid ${theme.accent}`,
+                      color: '#fff',
                       borderRadius: radii.sm,
-                      padding: '0.4rem 0.7rem',
-                      fontSize: '0.86rem',
-                      cursor: 'pointer',
+                      padding: '0.5rem 0.95rem',
+                      fontSize: '0.9rem',
+                      fontWeight: 600,
+                      cursor: submitting ? 'wait' : 'pointer',
+                      opacity: submitting ? 0.7 : 1,
                     }}
                   >
-                    {timeInZone(slot.startAt, timezone)}
+                    {submitting ? 'Booking…' : 'Confirm booking'}
                   </button>
-                ))}
-              </div>
-            )}
-          </div>
+                </form>
+              )}
+            </>
+          ) : (
+            <p data-testid="booking-empty" style={{ color: theme.muted, fontSize: '0.88rem' }}>
+              {error || 'Booking is not available right now.'}
+            </p>
+          )}
         </>
-      ) : (
-        <p data-testid="booking-empty" style={{ color: theme.muted, fontSize: '0.88rem' }}>
-          {error || 'Booking is not available right now.'}
-        </p>
       )}
     </section>
   );
