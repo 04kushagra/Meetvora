@@ -4,13 +4,14 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { randomBytes } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import { getPool } from '../db';
 import { SlotsService } from '../slots/slots.service';
 import { dateInZone, isValidTimeZone } from '../slots/timezone';
 
 export type CreatedBooking = {
   reference: string;
+  accessToken: string;
   status: 'confirmed';
   startAt: string;
   endAt: string;
@@ -78,6 +79,15 @@ function parseNote(value: unknown): string | null {
 
 function newReference(): string {
   return `MV-${randomBytes(8).toString('hex').toUpperCase()}`;
+}
+
+/** Booking-management secret; only its SHA-256 hash is stored (MZ-017/MZ-018). */
+function newAccessToken(): string {
+  return randomBytes(24).toString('base64url');
+}
+
+function hashAccessToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
 }
 
 function isExclusionViolation(err: unknown): boolean {
@@ -148,14 +158,15 @@ export class BookingsService {
     if (!slot) throw slotUnavailable();
 
     const reference = newReference();
+    const accessToken = newAccessToken();
     const client = await getPool().connect();
     try {
       await client.query('BEGIN');
       await client.query(
         `INSERT INTO bookings
            (owner_id, meeting_type_id, visitor_name, visitor_email, visitor_timezone,
-            note, start_at, end_at, status, public_reference)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'confirmed', $9)`,
+            note, start_at, end_at, status, public_reference, cancel_token_hash)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'confirmed', $9, $10)`,
         [
           owner.user_id,
           type.id,
@@ -166,6 +177,7 @@ export class BookingsService {
           slot.startAt,
           slot.endAt,
           reference,
+          hashAccessToken(accessToken),
         ],
       );
       await client.query('COMMIT');
@@ -180,6 +192,7 @@ export class BookingsService {
     return {
       booking: {
         reference,
+        accessToken,
         status: 'confirmed',
         startAt: slot.startAt,
         endAt: slot.endAt,

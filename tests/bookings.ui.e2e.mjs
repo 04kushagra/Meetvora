@@ -71,6 +71,9 @@ function timeInZone(iso, timeZone) {
     minute: '2-digit',
   }).format(new Date(iso));
 }
+function icsDate(iso) {
+  return new Date(iso).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+}
 
 async function fillBooking(page, handle, date, name, email) {
   await page.goto(`${WEB}/cards/${handle}`, { waitUntil: 'networkidle' });
@@ -109,6 +112,7 @@ async function main() {
     pageA.on('pageerror', (err) => console.error(`page A error: ${err.message}`));
     await fillBooking(pageA, handle, date, 'UI Booking Tester', email);
     const startAt = await pageA.getByTestId('booking-slot').first().getAttribute('data-start');
+    const endAt = new Date(new Date(startAt).getTime() + 30 * 60_000).toISOString();
     check(
       'selecting a slot opens the booking form',
       (await pageA.getByTestId('booking-form').isVisible()) &&
@@ -134,6 +138,26 @@ async function main() {
       ) &&
         (await pageA.getByTestId('booking-confirm').innerText()).toLowerCase().includes('confirmed'),
       await pageA.getByTestId('booking-confirm').innerText(),
+    );
+
+    const icsHref = await pageA.getByTestId('booking-ics').getAttribute('href');
+    const ics = await pageA.evaluate(async (href) => {
+      const res = await fetch(href);
+      return {
+        status: res.status,
+        contentType: res.headers.get('content-type') ?? '',
+        body: await res.text(),
+      };
+    }, icsHref);
+    check(
+      'confirmation downloads a valid calendar invite',
+      ics.status === 200 &&
+        /text\/calendar/.test(ics.contentType) &&
+        ics.body.startsWith('BEGIN:VCALENDAR\r\n') &&
+        ics.body.includes(`UID:${reference}@meetvora.app`) &&
+        ics.body.includes(`DTSTART:${icsDate(startAt)}`) &&
+        ics.body.includes(`DTEND:${icsDate(endAt)}`),
+      JSON.stringify({ status: ics.status, type: ics.contentType, start: icsDate(startAt) }),
     );
 
     const { rows: saved } = await db.query(

@@ -6,6 +6,7 @@ type MeetingType = { id: string; title: string; durationMinutes: number };
 type Slot = { startAt: string; endAt: string };
 type CreatedBooking = {
   reference: string;
+  accessToken: string;
   status: 'confirmed';
   startAt: string;
   endAt: string;
@@ -224,6 +225,26 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
           <p style={{ fontSize: '0.9rem', margin: '0 0 1rem' }}>
             Confirmation state: <strong>{confirmed.status}</strong>
           </p>
+          <a
+            data-testid="booking-ics"
+            href={`/api/v1/public/bookings/${encodeURIComponent(confirmed.reference)}/calendar.ics?token=${encodeURIComponent(confirmed.accessToken)}`}
+            download={`meetvora-${confirmed.reference}.ics`}
+            style={{
+              display: 'inline-block',
+              background: theme.accent,
+              border: `1px solid ${theme.accent}`,
+              color: '#fff',
+              borderRadius: radii.sm,
+              padding: '0.45rem 0.85rem',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              textDecoration: 'none',
+              marginBottom: '0.6rem',
+            }}
+          >
+            Download calendar invite (.ics)
+          </a>
+          <br />
           <button
             type="button"
             data-testid="booking-another"

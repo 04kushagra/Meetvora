@@ -2,6 +2,7 @@
 // Self-contained: spawns its own API (NODE_ENV=test, :4100), uses the seeded
 // demo owner, cleans up every booking it creates. Usage: npm run test:bookings
 import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { setTimeout as sleep } from 'node:timers';
 import pg from 'pg';
 import { loadEnv } from '../database/lib.mjs';
@@ -129,9 +130,11 @@ async function main() {
     check('valid public booking returns 201', created.status === 201, `got ${created.status} ${JSON.stringify(createdBody)}`);
     const booking = createdBody.booking ?? {};
     check(
-      'success response exposes reference, confirmation and slot',
+      'success response exposes reference, token, confirmation and slot',
       booking.status === 'confirmed' &&
         /^MV-[A-F0-9]{16}$/.test(booking.reference ?? '') &&
+        /^[A-Za-z0-9_-]{32}$/.test(booking.accessToken ?? '') &&
+        booking.accessToken !== booking.reference &&
         booking.startAt === slots[0].startAt &&
         booking.endAt === slots[0].endAt &&
         booking.durationMinutes === 30 &&
@@ -142,13 +145,14 @@ async function main() {
     check(
       'success projection hides owner/internal fields',
       Object.keys(booking).sort().join(',') ===
-        'durationMinutes,endAt,meetingType,reference,startAt,status,timezone',
+        'accessToken,durationMinutes,endAt,meetingType,reference,startAt,status,timezone',
       Object.keys(booking).join(','),
     );
 
     const { rows: saved } = await db.query(
       `SELECT b.status, b.owner_id, b.meeting_type_id, b.visitor_name, b.visitor_email,
-              b.visitor_timezone, b.note, b.start_at, b.end_at, b.public_reference
+              b.visitor_timezone, b.note, b.start_at, b.end_at, b.public_reference,
+              b.cancel_token_hash
          FROM bookings b WHERE b.public_reference = $1`,
       [booking.reference],
     );
@@ -163,7 +167,10 @@ async function main() {
         saved[0].visitor_timezone === OWNER_TZ &&
         saved[0].note === 'First meeting' &&
         saved[0].start_at.toISOString() === slots[0].startAt &&
-        saved[0].end_at.toISOString() === slots[0].endAt,
+        saved[0].end_at.toISOString() === slots[0].endAt &&
+        saved[0].cancel_token_hash ===
+          createHash('sha256').update(booking.accessToken).digest('hex') &&
+        saved[0].cancel_token_hash !== booking.accessToken,
       JSON.stringify(saved[0]),
     );
 

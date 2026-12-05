@@ -38,7 +38,8 @@
     "test:slots:ui": "node tests/slots.ui.e2e.mjs",
     "test:bookings": "npm run build -w @meetvora/api && node tests/bookings.integration.mjs",
     "test:bookings:ui": "node tests/bookings.ui.e2e.mjs",
-    "test:bookings:concurrency": "npm run build -w @meetvora/api && node tests/bookings.concurrency.integration.mjs"
+    "test:bookings:concurrency": "npm run build -w @meetvora/api && node tests/bookings.concurrency.integration.mjs",
+    "test:calendar": "npm run build -w @meetvora/api && node tests/calendar.integration.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
