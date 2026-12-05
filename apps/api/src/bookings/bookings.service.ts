@@ -95,8 +95,9 @@ export class BookingsService {
   /**
    * Create a public booking (MZ-015). The requested instant is revalidated
    * against the live slot list (owner window, duration, past slots and
-   * confirmed bookings) before the row is inserted; the DB exclusion
-   * constraint remains the final guard for concurrent requests.
+   * confirmed bookings) before the row is inserted. The DB-level
+   * `no_confirmed_booking_overlap` exclusion constraint remains the final
+   * guard: concurrent overlaps raise 23P01 and are mapped to 409 below.
    */
   async create(handle: string, input: unknown): Promise<{ booking: CreatedBooking }> {
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
