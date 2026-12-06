@@ -14,6 +14,8 @@ export default function MeetingTypesEditor() {
   const [types, setTypes] = useState<MeetingType[]>([]);
   const [baseline, setBaseline] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -24,12 +26,27 @@ export default function MeetingTypesEditor() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
+    setError(null);
     fetch('/api/v1/me/meeting-types', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('load failed'))))
-      .then((data: { types?: MeetingType[] }) => apply(data.types ?? []))
-      .catch(() => setError('Could not load your meeting types.'))
-      .finally(() => setLoading(false));
-  }, [apply]);
+      .then((data: { types?: MeetingType[] }) => {
+        if (!cancelled) apply(data.types ?? []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        setError('Could not load your meeting types.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apply, reloadKey]);
 
   const dirty = types.length > 0 && JSON.stringify(types) !== baseline;
 
@@ -144,13 +161,25 @@ export default function MeetingTypesEditor() {
       )}
 
       {error && (
-        <p
-          role="alert"
-          data-testid="meeting-types-error"
-          style={{ color: colors.danger, fontSize: '0.88rem', marginTop: '0.8rem' }}
-        >
-          {error}
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap', marginTop: '0.8rem' }}>
+          <p
+            role="alert"
+            data-testid="meeting-types-error"
+            style={{ color: colors.danger, fontSize: '0.88rem', margin: 0 }}
+          >
+            {error}
+          </p>
+          {loadFailed && (
+            <Btn
+              variant="outline"
+              size="sm"
+              data-testid="meeting-types-retry"
+              onClick={() => setReloadKey((key) => key + 1)}
+            >
+              Try again
+            </Btn>
+          )}
+        </div>
       )}
 
       <div

@@ -44,15 +44,22 @@ export default function CardEditor() {
   const [form, setForm] = useState<CardForm>(EMPTY);
   const [baseline, setBaseline] = useState<CardForm>(EMPTY);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
 
   const canonical = user ? cardUrl(user.handle) : '';
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
+    setError(null);
     fetch('/api/v1/me/card', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('load failed'))))
       .then((data: { card?: Record<string, unknown> }) => {
+        if (cancelled) return;
         const c = data.card ?? {};
         const next: CardForm = {
           displayName: str(c.displayName),
@@ -68,9 +75,18 @@ export default function CardEditor() {
         setForm(next);
         setBaseline(next);
       })
-      .catch(() => setError('Could not load your card.'))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        setError('Could not load your card.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
 
   const set = useCallback(<K extends keyof CardForm>(key: K, value: CardForm[K]) => {
     setSaved(false);
@@ -121,7 +137,29 @@ export default function CardEditor() {
   }
 
   if (loading) {
-    return <p style={{ color: colors.muted, padding: '1rem 0' }}>Loading your card…</p>;
+    return (
+      <p data-testid="card-loading" style={{ color: colors.muted, padding: '1rem 0' }}>
+        Loading your card…
+      </p>
+    );
+  }
+
+  if (loadFailed) {
+    return (
+      <Panel data-testid="card-load-error">
+        <p role="alert" data-testid="card-error" style={{ color: colors.danger, fontSize: '0.9rem' }}>
+          {error}
+        </p>
+        <Btn
+          variant="outline"
+          data-testid="card-retry"
+          style={{ marginTop: '0.8rem' }}
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          Try again
+        </Btn>
+      </Panel>
+    );
   }
 
   const theme = themeByKey(form.themeKey);

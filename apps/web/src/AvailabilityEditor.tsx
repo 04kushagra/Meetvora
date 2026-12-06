@@ -77,6 +77,8 @@ export default function AvailabilityEditor() {
   const [baseline, setBaseline] = useState('');
   const [timezone, setTimezone] = useState('Asia/Kolkata');
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
@@ -88,15 +90,29 @@ export default function AvailabilityEditor() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setLoadFailed(false);
+    setError(null);
     fetch('/api/v1/me/availability', { credentials: 'include' })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('load failed'))))
       .then((data: { timezone?: string; rules?: ApiRule[] }) => {
+        if (cancelled) return;
         if (data.timezone) setTimezone(data.timezone);
         apply(data.rules ?? []);
       })
-      .catch(() => setError('Could not load your availability.'))
-      .finally(() => setLoading(false));
-  }, [apply]);
+      .catch(() => {
+        if (cancelled) return;
+        setLoadFailed(true);
+        setError('Could not load your availability.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [apply, reloadKey]);
 
   const dirty = days.length > 0 && JSON.stringify(days) !== baseline;
 
@@ -293,9 +309,21 @@ export default function AvailabilityEditor() {
       )}
 
       {error && (
-        <p role="alert" data-testid="availability-error" style={{ color: colors.danger, fontSize: '0.88rem', marginTop: '0.8rem' }}>
-          {error}
-        </p>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap', marginTop: '0.8rem' }}>
+          <p role="alert" data-testid="availability-error" style={{ color: colors.danger, fontSize: '0.88rem', margin: 0 }}>
+            {error}
+          </p>
+          {loadFailed && (
+            <Btn
+              variant="outline"
+              size="sm"
+              data-testid="availability-retry"
+              onClick={() => setReloadKey((key) => key + 1)}
+            >
+              Try again
+            </Btn>
+          )}
+        </div>
       )}
 
       <div

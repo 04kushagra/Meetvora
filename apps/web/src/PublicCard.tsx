@@ -29,7 +29,8 @@ type PublicCardData = {
  */
 export default function PublicCard({ handle }: { handle: string }) {
   const [card, setCard] = useState<PublicCardData | null>(null);
-  const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
+  const [status, setStatus] = useState<'loading' | 'ready' | 'missing' | 'error'>('loading');
+  const [reloadKey, setReloadKey] = useState(0);
   const [feedback, setFeedback] = useState<string | null>(null);
   const viewedCards = useRef(new Set<string>());
 
@@ -52,10 +53,14 @@ export default function PublicCard({ handle }: { handle: string }) {
     let cancelled = false;
     setStatus('loading');
     fetch(`/api/v1/public/cards/${encodeURIComponent(handle)}`)
-      .then((res) => (res.ok ? res.json() : Promise.reject(res.status)))
-      .then((data: { card?: PublicCardData }) => {
+      .then((res) => {
+        if (res.status === 404) return null;
+        if (!res.ok) throw new Error(`card request failed: ${res.status}`);
+        return res.json() as Promise<{ card?: PublicCardData }>;
+      })
+      .then((data) => {
         if (cancelled) return;
-        if (data.card) {
+        if (data?.card) {
           setCard(data.card);
           setStatus('ready');
         } else {
@@ -63,12 +68,12 @@ export default function PublicCard({ handle }: { handle: string }) {
         }
       })
       .catch(() => {
-        if (!cancelled) setStatus('missing');
+        if (!cancelled) setStatus('error');
       });
     return () => {
       cancelled = true;
     };
-  }, [handle]);
+  }, [handle, reloadKey]);
 
   useEffect(() => {
     if (!card || viewedCards.current.has(card.handle)) return;
@@ -114,8 +119,29 @@ export default function PublicCard({ handle }: { handle: string }) {
 
   if (status === 'loading') {
     return (
-      <main style={{ padding: '4rem 1.5rem', textAlign: 'center', color: colors.muted }}>
+      <main
+        data-testid="public-card-loading"
+        style={{ padding: '4rem 1.5rem', textAlign: 'center', color: colors.muted }}
+      >
         Loading card…
+      </main>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <main data-testid="public-card-error" style={{ padding: '4rem 1.5rem', textAlign: 'center' }}>
+        <h1 style={{ color: colors.text }}>Couldn’t load this card</h1>
+        <p style={{ color: colors.muted, margin: '0.8rem 0 1.5rem' }}>
+          The server or your connection may be unavailable. Nothing was changed.
+        </p>
+        <Btn
+          variant="outline"
+          data-testid="public-card-retry"
+          onClick={() => setReloadKey((key) => key + 1)}
+        >
+          Try again
+        </Btn>
       </main>
     );
   }

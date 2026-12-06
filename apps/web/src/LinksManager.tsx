@@ -45,11 +45,29 @@ const iconBtn: CSSProperties = {
 export default function LinksManager() {
   const [links, setLinks] = useState<LinkItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [draft, setDraft] = useState({ label: '', url: '' });
   const dragIndex = useRef<number | null>(null);
   // Monotonic sequence so a slower stale response never clobbers a newer one.
   const saveSeq = useRef(0);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setLoadFailed(false);
+    setError(null);
+    try {
+      const res = await fetch('/api/v1/me/card', { credentials: 'include' });
+      if (!res.ok) throw new Error(`load failed: ${res.status}`);
+      const data: { card?: { links?: LinkItem[] } } = await res.json();
+      setLinks(data.card?.links ?? []);
+    } catch {
+      setLoadFailed(true);
+      setError('Could not load links.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   const save = useCallback(async (next: LinkItem[]) => {
     const seq = ++saveSeq.current;
@@ -77,12 +95,8 @@ export default function LinksManager() {
   }, []);
 
   useEffect(() => {
-    fetch('/api/v1/me/card', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error('load failed'))))
-      .then((data: { card?: { links?: LinkItem[] } }) => setLinks(data.card?.links ?? []))
-      .catch(() => setError('Could not load links.'))
-      .finally(() => setLoading(false));
-  }, []);
+    void load();
+  }, [load]);
 
   function move(from: number, to: number) {
     if (to < 0 || to >= links.length || from === to) return;
@@ -129,6 +143,20 @@ export default function LinksManager() {
 
   if (loading) return <p data-testid="links-loading" style={{ color: colors.muted }}>Loading links…</p>;
 
+  if (loadFailed) {
+    return (
+      <section data-testid="links-manager" style={{ textAlign: 'left' }}>
+        <h3 style={{ fontSize: '1rem', color: colors.text, margin: 0 }}>Links (socials, portfolios)</h3>
+        <p role="alert" data-testid="links-error" style={{ color: colors.danger, fontSize: '0.88rem' }}>
+          {error}
+        </p>
+        <Btn variant="outline" size="sm" data-testid="links-retry" onClick={() => void load()}>
+          Try again
+        </Btn>
+      </section>
+    );
+  }
+
   return (
     <section data-testid="links-manager" style={{ textAlign: 'left' }}>
       <div
@@ -152,6 +180,11 @@ export default function LinksManager() {
       {error && (
         <p role="alert" data-testid="links-error" style={{ color: colors.danger, fontSize: '0.88rem' }}>
           {error}
+        </p>
+      )}
+      {links.length === 0 && (
+        <p data-testid="links-empty" style={{ color: colors.muted, fontSize: '0.85rem', margin: '0.4rem 0 0.6rem' }}>
+          No links yet. Add your first link below — it appears on your public card.
         </p>
       )}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>

@@ -16,7 +16,7 @@ export type SessionUser = {
   timezone: string;
 };
 
-type Status = 'loading' | 'authenticated' | 'anonymous';
+type Status = 'loading' | 'authenticated' | 'anonymous' | 'error';
 
 type AuthContextValue = {
   status: Status;
@@ -25,6 +25,8 @@ type AuthContextValue = {
   logout: () => Promise<void>;
   /** Re-read the session user (e.g. after the display name is edited). */
   refreshUser: () => Promise<void>;
+  /** Retry the initial session check after a transient failure. */
+  retrySession: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -35,25 +37,30 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
   const [user, setUser] = useState<SessionUser | null>(null);
 
-  // Restore the session on load: cookie decides, not the client.
-  useEffect(() => {
-    let cancelled = false;
-    fetch('/api/v1/auth/me', { credentials: 'include' })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: { user?: SessionUser } | null) => {
-        if (cancelled) return;
-        setUser(data?.user ?? null);
-        setStatus(data?.user ? 'authenticated' : 'anonymous');
-      })
-      .catch(() => {
-        if (cancelled) return;
+  // Restore the session on load: cookie decides, not the client. A transient
+  // network/server failure gets its own recoverable state instead of being
+  // mistaken for a signed-out visitor.
+  const retrySession = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const res = await fetch('/api/v1/auth/me', { credentials: 'include' });
+      if (res.status === 401) {
         setUser(null);
         setStatus('anonymous');
-      });
-    return () => {
-      cancelled = true;
-    };
+        return;
+      }
+      if (!res.ok) throw new Error(`session check failed: ${res.status}`);
+      const data: { user?: SessionUser } = await res.json();
+      setUser(data.user ?? null);
+      setStatus(data.user ? 'authenticated' : 'anonymous');
+    } catch {
+      setStatus('error');
+    }
   }, []);
+
+  useEffect(() => {
+    void retrySession();
+  }, [retrySession]);
 
   const login = useCallback(async (email: string, password: string) => {
     const res = await fetch('/api/v1/auth/login', {
@@ -99,8 +106,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const value = useMemo(
-    () => ({ status, user, login, logout, refreshUser }),
-    [status, user, login, logout, refreshUser],
+    () => ({ status, user, login, logout, refreshUser, retrySession }),
+    [status, user, login, logout, refreshUser, retrySession],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

@@ -78,6 +78,8 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
   const [timezone, setTimezone] = useState(detected);
   const [date, setDate] = useState(() => todayInZone(detected));
   const [types, setTypes] = useState<MeetingType[]>([]);
+  const [typesStatus, setTypesStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [typesRefreshKey, setTypesRefreshKey] = useState(0);
   const [duration, setDuration] = useState<number | null>(null);
   const [slots, setSlots] = useState<Slot[]>([]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -97,15 +99,29 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
+    setTypesStatus('loading');
+    setError(null);
     fetch(`/api/v1/public/cards/${encodeURIComponent(handle)}/meeting-types`)
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error('load failed'))))
       .then((data: { types?: MeetingType[] }) => {
+        if (cancelled) return;
         const list = data.types ?? [];
         setTypes(list);
         setDuration(list[0]?.durationMinutes ?? null);
+        setTypesStatus('ready');
       })
-      .catch(() => setError('Could not load meeting types.'));
-  }, [handle]);
+      .catch(() => {
+        if (cancelled) return;
+        setTypes([]);
+        setDuration(null);
+        setError('Could not load meeting types.');
+        setTypesStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [handle, typesRefreshKey]);
 
   useEffect(() => {
     if (!duration) return;
@@ -540,16 +556,37 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
 
               <div style={{ marginTop: '0.9rem' }} data-testid="booking-slots">
                 {status === 'loading' && (
-                  <p style={{ color: theme.muted, fontSize: '0.88rem' }}>Loading slots…</p>
+                  <p data-testid="booking-loading" style={{ color: theme.muted, fontSize: '0.88rem' }}>
+                    Loading slots…
+                  </p>
                 )}
                 {status === 'error' && (
-                  <p
-                    role="alert"
-                    data-testid="booking-error"
-                    style={{ color: theme.accent, fontSize: '0.88rem' }}
-                  >
-                    {error}
-                  </p>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
+                    <p
+                      role="alert"
+                      data-testid="booking-error"
+                      style={{ color: theme.accent, fontSize: '0.88rem', margin: 0 }}
+                    >
+                      {error}
+                    </p>
+                    <button
+                      type="button"
+                      data-testid="booking-slots-retry"
+                      onClick={() => setRefreshKey((key) => key + 1)}
+                      style={{
+                        background: 'transparent',
+                        border: `1px solid ${theme.border}`,
+                        color: theme.text,
+                        borderRadius: radii.sm,
+                        padding: '0.3rem 0.65rem',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Try again
+                    </button>
+                  </div>
                 )}
                 {status === 'ready' && slots.length === 0 && (
                   <p data-testid="booking-empty" style={{ color: theme.muted, fontSize: '0.88rem' }}>
@@ -713,10 +750,35 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
                 </form>
               )}
             </>
-          ) : (
-            <p data-testid="booking-empty" style={{ color: theme.muted, fontSize: '0.88rem' }}>
-              {error || 'Booking is not available right now.'}
+          ) : typesStatus === 'loading' ? (
+            <p data-testid="booking-types-loading" style={{ color: theme.muted, fontSize: '0.88rem' }}>
+              Loading meeting types…
             </p>
+          ) : (
+            <div style={{ display: 'grid', gap: '0.6rem', justifyItems: 'start' }}>
+              <p data-testid="booking-empty" style={{ color: theme.muted, fontSize: '0.88rem', margin: 0 }}>
+                {error || 'Booking is not available right now.'}
+              </p>
+              {typesStatus === 'error' && (
+                <button
+                  type="button"
+                  data-testid="booking-types-retry"
+                  onClick={() => setTypesRefreshKey((key) => key + 1)}
+                  style={{
+                    background: 'transparent',
+                    border: `1px solid ${theme.border}`,
+                    color: theme.text,
+                    borderRadius: radii.sm,
+                    padding: '0.3rem 0.65rem',
+                    fontSize: '0.82rem',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Try again
+                </button>
+              )}
+            </div>
           )}
         </>
       )}

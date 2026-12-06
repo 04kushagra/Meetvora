@@ -214,7 +214,12 @@ function BookingsPanel({ timezone }: { timezone: string }) {
           <p role="alert" data-testid="bookings-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
             {error}
           </p>
-          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+          <Btn
+            variant="outline"
+            size="sm"
+            data-testid="bookings-retry"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
             Retry
           </Btn>
         </div>
@@ -463,7 +468,12 @@ function LeadsPanel({ timezone }: { timezone: string }) {
           <p role="alert" data-testid="leads-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
             {error}
           </p>
-          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+          <Btn
+            variant="outline"
+            size="sm"
+            data-testid="leads-retry"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
             Retry
           </Btn>
         </div>
@@ -746,7 +756,12 @@ function AnalyticsPanel({ timezone }: { timezone: string }) {
           <p role="alert" data-testid="analytics-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
             {error}
           </p>
-          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+          <Btn
+            variant="outline"
+            size="sm"
+            data-testid="analytics-retry"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
             Retry
           </Btn>
         </div>
@@ -988,7 +1003,12 @@ function NotificationsPanel({
           <p role="alert" data-testid="notifications-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
             {error}
           </p>
-          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+          <Btn
+            variant="outline"
+            size="sm"
+            data-testid="notifications-retry"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
             Retry
           </Btn>
         </div>
@@ -1245,7 +1265,12 @@ function OverviewPanel({
           <p role="alert" data-testid="overview-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
             {error}
           </p>
-          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+          <Btn
+            variant="outline"
+            size="sm"
+            data-testid="overview-retry"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
             Retry
           </Btn>
         </div>
@@ -1467,7 +1492,12 @@ function EmailsPanel({ timezone }: { timezone: string }) {
           <p role="alert" data-testid="emails-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
             {error}
           </p>
-          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+          <Btn
+            variant="outline"
+            size="sm"
+            data-testid="emails-retry"
+            onClick={() => setReloadKey((key) => key + 1)}
+          >
             Retry
           </Btn>
         </div>
