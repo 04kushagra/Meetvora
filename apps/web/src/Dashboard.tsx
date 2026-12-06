@@ -65,37 +65,270 @@ function MeetingTypesPanel() {
   return <MeetingTypesEditor />;
 }
 
-function BookingsPanel() {
-  const pill = (label: string, count: number, active = false) => (
-    <span
-      key={label}
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: '0.4rem',
-        borderRadius: radii.pill,
-        padding: '0.4rem 0.95rem',
-        fontSize: '0.88rem',
-        fontWeight: 600,
-        background: active ? colors.primary : colors.surface,
-        color: active ? '#fff' : colors.muted,
-        border: `1px solid ${active ? colors.primary : colors.borderStrong}`,
-      }}
-    >
-      {label} {count}
-    </span>
-  );
+type OwnerBooking = {
+  reference: string;
+  visitorName: string;
+  visitorEmail: string;
+  meetingTitle: string;
+  durationMinutes: number;
+  startAt: string;
+  endAt: string;
+  status: 'confirmed' | 'cancelled';
+  cancelledAt: string | null;
+};
+
+type BookingView = 'upcoming' | 'past' | 'cancelled';
+
+type BookingCounts = { upcoming: number; past: number; cancelled: number };
+
+type BookingListData = {
+  view: BookingView;
+  counts: BookingCounts;
+  bookings: OwnerBooking[];
+};
+
+const BOOKING_VIEWS: { key: BookingView; label: string }[] = [
+  { key: 'upcoming', label: 'Upcoming' },
+  { key: 'past', label: 'Past' },
+  { key: 'cancelled', label: 'Cancelled' },
+];
+
+const BOOKING_EMPTY: Record<BookingView, string> = {
+  upcoming: 'No upcoming meetings. Share your card link to fill your calendar.',
+  past: 'No past meetings yet.',
+  cancelled: 'No cancelled bookings.',
+};
+
+function bookingDateParts(iso: string, timezone: string): { month: string; day: string } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    month: 'short',
+    day: 'numeric',
+  }).formatToParts(new Date(iso));
+  return {
+    month: parts.find((part) => part.type === 'month')?.value ?? '',
+    day: parts.find((part) => part.type === 'day')?.value ?? '',
+  };
+}
+
+function bookingWhen(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+function BookingsPanel({ timezone }: { timezone: string }) {
+  const [view, setView] = useState<BookingView>('upcoming');
+  const [data, setData] = useState<BookingListData | null>(null);
+  const [counts, setCounts] = useState<BookingCounts>({ upcoming: 0, past: 0, cancelled: 0 });
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setError(null);
+    setData(null);
+    fetch(`/api/v1/me/bookings?view=${view}`)
+      .then(async (res) => {
+        const body: { message?: unknown } & Partial<BookingListData> = await res
+          .json()
+          .catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof body.message === 'string' ? body.message : 'Could not load your bookings.',
+          );
+        }
+        return body as BookingListData;
+      })
+      .then((list) => {
+        if (cancelled) return;
+        setData(list);
+        setCounts(list.counts);
+        setStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message || 'Could not load your bookings.');
+        setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [view, reloadKey]);
+
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
-      <div style={{ display: 'flex', gap: '0.6rem' }}>
-        {pill('Upcoming', 0, true)}
-        {pill('Past', 0)}
-        {pill('Cancelled', 0)}
+    <div data-testid="bookings-panel" style={{ display: 'grid', gap: '1rem' }}>
+      <div>
+        <h2 style={{ fontSize: '1.25rem', color: colors.text }}>Bookings</h2>
+        <p style={{ color: colors.muted, fontSize: '0.9rem', marginTop: '0.25rem' }}>
+          Confirmed and cancelled meetings · times shown in {timezone}
+        </p>
       </div>
-      <EmptyState
-        icon="calendarX"
-        message="No upcoming meetings. Share your card link to fill your calendar."
-      />
+
+      <div role="group" aria-label="Booking views" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+        {BOOKING_VIEWS.map((item) => {
+          const active = view === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              data-testid={`bookings-view-${item.key}`}
+              aria-pressed={active}
+              onClick={() => setView(item.key)}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.4rem',
+                borderRadius: radii.pill,
+                padding: '0.4rem 0.95rem',
+                fontSize: '0.88rem',
+                fontWeight: 600,
+                background: active ? colors.primary : colors.surface,
+                color: active ? colors.onPrimary : colors.muted,
+                border: `1px solid ${active ? colors.primary : colors.borderStrong}`,
+                cursor: 'pointer',
+              }}
+            >
+              {item.label}{' '}
+              <span data-testid={`bookings-count-${item.key}`}>{counts[item.key]}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {status === 'loading' && (
+        <p data-testid="bookings-loading" style={{ color: colors.muted, fontSize: '0.9rem' }}>
+          Loading bookings…
+        </p>
+      )}
+      {status === 'error' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+          <p role="alert" data-testid="bookings-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
+            {error}
+          </p>
+          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+            Retry
+          </Btn>
+        </div>
+      )}
+
+      {status === 'ready' && data && data.bookings.length === 0 && (
+        <div data-testid="bookings-empty">
+          <EmptyState icon="calendarX" message={BOOKING_EMPTY[view]} />
+        </div>
+      )}
+      {status === 'ready' && data && data.bookings.length > 0 && (
+        <Panel style={{ display: 'grid', gap: '0.65rem' }}>
+          {data.bookings.map((booking) => {
+            const date = bookingDateParts(booking.startAt, timezone);
+            const isCancelled = booking.status === 'cancelled';
+            return (
+              <div
+                key={booking.reference}
+                data-testid="booking-row"
+                data-reference={booking.reference}
+                data-status={booking.status}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '3.5rem minmax(0, 1fr)',
+                  gap: '0.9rem',
+                  alignItems: 'start',
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: radii.lg,
+                  padding: '0.75rem 0.9rem',
+                }}
+              >
+                <div
+                  aria-hidden="true"
+                  style={{
+                    textAlign: 'center',
+                    background: isCancelled ? colors.subtle : colors.primarySoft,
+                    color: isCancelled ? colors.muted : colors.primary,
+                    borderRadius: radii.md,
+                    padding: '0.35rem 0.2rem',
+                    lineHeight: 1.1,
+                  }}
+                >
+                  <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>
+                    {date.month}
+                  </div>
+                  <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{date.day}</div>
+                </div>
+                <div style={{ minWidth: 0, display: 'grid', gap: '0.2rem' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '0.6rem',
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <p
+                      data-testid="booking-visitor"
+                      style={{
+                        color: colors.text,
+                        fontWeight: 700,
+                        fontSize: '0.94rem',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {booking.visitorName}
+                    </p>
+                    <span
+                      data-testid="booking-status"
+                      style={{
+                        border: `1px solid ${isCancelled ? colors.danger : colors.success}`,
+                        color: isCancelled ? colors.danger : colors.success,
+                        borderRadius: radii.pill,
+                        padding: '0.1rem 0.55rem',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        textTransform: 'capitalize',
+                      }}
+                    >
+                      {booking.status}
+                    </span>
+                  </div>
+                  <p
+                    data-testid="booking-type"
+                    style={{
+                      color: colors.muted,
+                      fontSize: '0.85rem',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {booking.meetingTitle} · {booking.durationMinutes} min · {booking.visitorEmail}
+                  </p>
+                  <p data-testid="booking-when" style={{ color: colors.muted, fontSize: '0.85rem' }}>
+                    {bookingWhen(booking.startAt, timezone)}
+                  </p>
+                  {isCancelled && booking.cancelledAt && (
+                    <p
+                      data-testid="booking-cancelled-at"
+                      style={{ color: colors.danger, fontSize: '0.8rem' }}
+                    >
+                      Cancelled {bookingWhen(booking.cancelledAt, timezone)}
+                    </p>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </Panel>
+      )}
     </div>
   );
 }
@@ -1002,7 +1235,7 @@ export default function Dashboard() {
       case 'meeting-types':
         return <MeetingTypesPanel />;
       case 'bookings':
-        return <BookingsPanel />;
+        return <BookingsPanel timezone={timezone} />;
       case 'leads':
         return <LeadsPanel timezone={timezone} />;
       case 'analytics':
