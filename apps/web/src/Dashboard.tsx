@@ -339,15 +339,124 @@ function LeadsPanel({ timezone }: { timezone: string }) {
   );
 }
 
+type AnalyticsData = {
+  windowDays: 7 | 30;
+  since: string;
+  timezone: string;
+  totals: {
+    cardViews: number;
+    cardSaves: number;
+    linkClicks: number;
+    bookings: number;
+    cancellations: number;
+  };
+  conversion: {
+    cardViews: number;
+    bookings: number;
+    percent: number | null;
+  };
+};
+
 function AnalyticsPanel({ timezone }: { timezone: string }) {
-  const stats: { icon: 'eye' | 'idCard' | 'calendar' | 'chart'; label: string; value: string }[] = [
-    { icon: 'eye', label: 'Card views', value: '0' },
-    { icon: 'idCard', label: 'Contact saves', value: '0' },
-    { icon: 'calendar', label: 'Bookings', value: '0' },
-    { icon: 'chart', label: 'View → booked', value: '0%' },
+  const [windowDays, setWindowDays] = useState<7 | 30>(7);
+  const [data, setData] = useState<AnalyticsData | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setError(null);
+    setData(null);
+    fetch(`/api/v1/me/analytics?window=${windowDays}`)
+      .then(async (res) => {
+        const body: { message?: unknown } & Partial<AnalyticsData> = await res
+          .json()
+          .catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof body.message === 'string' ? body.message : 'Could not load analytics.',
+          );
+        }
+        return body as AnalyticsData;
+      })
+      .then((summary) => {
+        if (cancelled) return;
+        setData(summary);
+        setStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message || 'Could not load analytics.');
+        setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [windowDays, reloadKey]);
+
+  const totals = data?.totals;
+  const stats: {
+    key: string;
+    icon: 'eye' | 'idCard' | 'link' | 'calendar' | 'calendarX' | 'chart';
+    label: string;
+    value: string;
+    hint?: string;
+  }[] = [
+    {
+      key: 'card-views',
+      icon: 'eye',
+      label: 'Card views',
+      value: totals ? String(totals.cardViews) : '…',
+    },
+    {
+      key: 'card-saves',
+      icon: 'idCard',
+      label: 'Contact saves',
+      value: totals ? String(totals.cardSaves) : '…',
+    },
+    {
+      key: 'link-clicks',
+      icon: 'link',
+      label: 'Link clicks',
+      value: totals ? String(totals.linkClicks) : '…',
+    },
+    {
+      key: 'bookings',
+      icon: 'calendar',
+      label: 'Bookings',
+      value: totals ? String(totals.bookings) : '…',
+    },
+    {
+      key: 'cancellations',
+      icon: 'calendarX',
+      label: 'Cancellations',
+      value: totals ? String(totals.cancellations) : '…',
+    },
+    {
+      key: 'conversion',
+      icon: 'chart',
+      label: 'View → booked',
+      value:
+        data && data.conversion.percent !== null ? `${data.conversion.percent}%` : '—',
+      hint: 'Bookings ÷ card views',
+    },
   ];
+  const breakdown = totals
+    ? [
+        { label: 'Card views', value: totals.cardViews, color: colors.primary },
+        { label: 'Contact saves', value: totals.cardSaves, color: colors.success },
+        { label: 'Link clicks', value: totals.linkClicks, color: '#2f6fdb' },
+        { label: 'Bookings', value: totals.bookings, color: colors.text },
+        { label: 'Cancellations', value: totals.cancellations, color: colors.danger },
+      ]
+    : [];
+  const maxEvent = Math.max(1, ...breakdown.map((item) => item.value));
+  const totalEvents = breakdown.reduce((sum, item) => sum + item.value, 0);
+
   return (
-    <div style={{ display: 'grid', gap: '1.2rem' }}>
+    <div data-testid="analytics-panel" style={{ display: 'grid', gap: '1.2rem' }}>
       <div
         style={{
           display: 'flex',
@@ -357,44 +466,63 @@ function AnalyticsPanel({ timezone }: { timezone: string }) {
           flexWrap: 'wrap',
         }}
       >
-        <span style={{ color: colors.muted, fontSize: '0.9rem' }}>
-          Last 14 days · times bucketed in {timezone}
+        <span data-testid="analytics-window-label" style={{ color: colors.muted, fontSize: '0.9rem' }}>
+          Last {windowDays} days
+          {data ? ` · since ${leadDate(data.since, timezone)}` : ''} · times bucketed in {timezone}
         </span>
         <span style={{ display: 'inline-flex', gap: '0.4rem' }}>
-          <span
-            style={{
-              background: colors.primary,
-              color: '#fff',
-              borderRadius: radii.pill,
-              padding: '0.25rem 0.8rem',
-              fontSize: '0.82rem',
-              fontWeight: 700,
-            }}
-          >
-            14d
-          </span>
-          <span
-            style={{
-              border: `1px solid ${colors.borderStrong}`,
-              color: colors.muted,
-              borderRadius: radii.pill,
-              padding: '0.25rem 0.8rem',
-              fontSize: '0.82rem',
-            }}
-          >
-            30d
-          </span>
+          {([7, 30] as const).map((days) => {
+            const active = windowDays === days;
+            return (
+              <button
+                key={days}
+                type="button"
+                data-testid={`analytics-window-${days}`}
+                aria-pressed={active}
+                onClick={() => setWindowDays(days)}
+                style={{
+                  background: active ? colors.primary : colors.surface,
+                  color: active ? '#fff' : colors.muted,
+                  border: `1px solid ${active ? colors.primary : colors.borderStrong}`,
+                  borderRadius: radii.pill,
+                  padding: '0.25rem 0.8rem',
+                  fontSize: '0.82rem',
+                  fontWeight: active ? 700 : 500,
+                  cursor: 'pointer',
+                }}
+              >
+                {days}d
+              </button>
+            );
+          })}
         </span>
       </div>
+
+      {status === 'loading' && (
+        <p data-testid="analytics-loading" style={{ color: colors.muted, fontSize: '0.9rem' }}>
+          Loading analytics…
+        </p>
+      )}
+      {status === 'error' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+          <p role="alert" data-testid="analytics-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
+            {error}
+          </p>
+          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+            Retry
+          </Btn>
+        </div>
+      )}
+
       <div
         style={{
           display: 'grid',
-          gridTemplateColumns: 'repeat(auto-fit, minmax(13rem, 1fr))',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(11rem, 1fr))',
           gap: '1rem',
         }}
       >
         {stats.map((s) => (
-          <Panel key={s.label} style={{ padding: '1rem 1.1rem' }}>
+          <Panel key={s.key} style={{ padding: '1rem 1.1rem' }}>
             <p
               style={{
                 display: 'flex',
@@ -410,18 +538,75 @@ function AnalyticsPanel({ timezone }: { timezone: string }) {
               </span>
               {s.label}
             </p>
-            <p style={{ fontSize: '1.9rem', fontWeight: 800, color: colors.text }}>{s.value}</p>
+            <p
+              data-testid={`analytics-${s.key}`}
+              title={s.hint}
+              style={{ fontSize: '1.9rem', fontWeight: 800, color: colors.text }}
+            >
+              {s.value}
+            </p>
+            {s.hint && (
+              <p style={{ color: colors.faint, fontSize: '0.76rem', marginTop: '0.15rem' }}>
+                {s.hint}
+              </p>
+            )}
           </Panel>
         ))}
       </div>
-      <Panel>
+
+      <Panel data-testid="analytics-breakdown">
         <SectionTitle icon="chart">Traffic &amp; conversions</SectionTitle>
-        <div style={{ marginTop: '1rem' }}>
-          <EmptyState
-            icon="chart"
-            message="The views-and-bookings chart lights up once card events are tracked."
-          />
-        </div>
+        {status === 'ready' && totalEvents === 0 && (
+          <div style={{ marginTop: '1rem' }}>
+            <EmptyState
+              icon="chart"
+              message={`No card activity in the last ${windowDays} days yet. Share your card link to start the funnel.`}
+            />
+          </div>
+        )}
+        {status === 'ready' && totalEvents > 0 && (
+          <div style={{ display: 'grid', gap: '0.75rem', marginTop: '1rem' }}>
+            {breakdown.map((item) => (
+              <div
+                key={item.label}
+                data-testid={`analytics-bar-${item.label.toLowerCase().replace(/\s+/g, '-')}`}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(7rem, 9rem) minmax(0, 1fr) 2.5rem',
+                  gap: '0.8rem',
+                  alignItems: 'center',
+                }}
+              >
+                <span style={{ color: colors.muted, fontSize: '0.86rem' }}>{item.label}</span>
+                <span
+                  aria-hidden="true"
+                  style={{
+                    height: 10,
+                    borderRadius: radii.pill,
+                    background: colors.tabBar,
+                    overflow: 'hidden',
+                  }}
+                >
+                  <span
+                    style={{
+                      display: 'block',
+                      height: '100%',
+                      width: `${Math.round((item.value / maxEvent) * 100)}%`,
+                      background: item.color,
+                      borderRadius: radii.pill,
+                    }}
+                  />
+                </span>
+                <span style={{ color: colors.text, fontSize: '0.86rem', fontWeight: 700, textAlign: 'right' }}>
+                  {item.value}
+                </span>
+              </div>
+            ))}
+            <p style={{ color: colors.faint, fontSize: '0.78rem' }}>
+              View → booked = booking_created events ÷ card_view events in the selected window.
+            </p>
+          </div>
+        )}
       </Panel>
     </div>
   );

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AnalyticsModule } from './analytics/analytics.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { AvailabilityModule } from './availability/availability.module';
@@ -21,6 +22,7 @@ const testControllers =
     AvailabilityModule,
     MeetingTypesModule,
     LeadsModule,
+    AnalyticsModule,
     SlotsModule,
     BookingsModule,
   ],

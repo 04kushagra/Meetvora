@@ -46,7 +46,9 @@
     "test:leads:view": "npm run build -w @meetvora/api && node tests/leads-view.integration.mjs",
     "test:leads:ui": "node tests/leads-view.ui.e2e.mjs",
     "test:events": "npm run build -w @meetvora/api && node tests/events.integration.mjs",
-    "test:events:ui": "node tests/events.ui.e2e.mjs"
+    "test:events:ui": "node tests/events.ui.e2e.mjs",
+    "test:analytics": "npm run build -w @meetvora/api && node tests/analytics.integration.mjs",
+    "test:analytics:ui": "node tests/analytics.ui.e2e.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
