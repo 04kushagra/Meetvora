@@ -1,11 +1,14 @@
 import { createHmac, randomBytes } from 'node:crypto';
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
 import { config, sessionTtlSeconds } from '../config';
 import { getPool } from '../db';
+import { FixedWindowRateLimiter, RATE_LIMITED } from '../rate-limit';
 
 export interface SessionUser {
   id: string;
@@ -27,6 +30,9 @@ const DUMMY_HASH =
 
 const MAX_EMAIL_LENGTH = 254;
 const MAX_PASSWORD_LENGTH = 200;
+/** Failed sign-in budget per client + account. Successful sign-ins reset it. */
+const LOGIN_LIMIT = 10;
+const LOGIN_WINDOW_MS = 15 * 60_000;
 
 interface UserRow {
   id: string;
@@ -39,6 +45,8 @@ interface UserRow {
 
 @Injectable()
 export class AuthService {
+  private readonly loginLimiter = new FixedWindowRateLimiter(LOGIN_LIMIT, LOGIN_WINDOW_MS);
+
   /** Hash a session token exactly as it is stored in sessions.token_hash (HMAC-SHA256). */
   hashToken(token: string): string {
     return createHmac('sha256', config.sessionSecret).update(token).digest('base64url');
@@ -47,10 +55,12 @@ export class AuthService {
   /**
    * Verify credentials and create a server-side session.
    * Always returns the same generic error for unknown email or bad password.
+   * Repeated failures for one client/account are rate limited.
    */
   async login(
     email: unknown,
     password: unknown,
+    clientKey = 'unknown',
   ): Promise<{ user: SessionUser; token: string }> {
     if (
       typeof email !== 'string' ||
@@ -62,6 +72,9 @@ export class AuthService {
     ) {
       throw new BadRequestException('Email and password are required');
     }
+
+    const limitKey = `${clientKey}|${email.trim().toLowerCase()}`;
+    if (this.loginLimiter.isLimited(limitKey)) throw loginRateLimited();
 
     const pool = getPool();
     const { rows } = await pool.query<UserRow>(
@@ -78,8 +91,10 @@ export class AuthService {
       [password, row?.password_hash ?? DUMMY_HASH],
     );
     if (!row || !check[0]?.ok) {
+      this.loginLimiter.consume(limitKey);
       throw new UnauthorizedException('Invalid email or password');
     }
+    this.loginLimiter.reset(limitKey);
 
     const token = randomBytes(32).toString('base64url');
     const expiresAt = new Date(Date.now() + sessionTtlSeconds * 1000);
@@ -127,4 +142,14 @@ function toSessionUser(row: UserRow): SessionUser {
     handle: row.handle,
     timezone: row.timezone,
   };
+}
+
+function loginRateLimited(): HttpException {
+  return new HttpException(
+    {
+      ...RATE_LIMITED,
+      message: 'Too many sign-in attempts. Please wait 15 minutes and try again.',
+    },
+    HttpStatus.TOO_MANY_REQUESTS,
+  );
 }

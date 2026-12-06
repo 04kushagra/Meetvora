@@ -1,11 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { randomBytes } from 'crypto';
 import { getPool } from '../db';
+import { FixedWindowRateLimiter, RATE_LIMITED } from '../rate-limit';
 import { SlotsService } from '../slots/slots.service';
 import { dateInZone, isValidTimeZone } from '../slots/timezone';
 import { hashAccessToken, newAccessToken } from './booking-token';
@@ -38,6 +41,9 @@ const ALLOWED = ['name', 'email', 'meetingTypeId', 'startAt', 'timezone', 'note'
 const MAX_NAME = 120;
 const MAX_EMAIL = 254;
 const MAX_NOTE = 1000;
+/** Public booking attempts per client + card, enough for real retries. */
+const BOOKING_LIMIT = 30;
+const BOOKING_WINDOW_MS = 10 * 60_000;
 
 function slotUnavailable(): ConflictException {
   return new ConflictException({
@@ -116,6 +122,8 @@ function isExclusionViolation(err: unknown): boolean {
 
 @Injectable()
 export class BookingsService {
+  private readonly bookingLimiter = new FixedWindowRateLimiter(BOOKING_LIMIT, BOOKING_WINDOW_MS);
+
   constructor(private readonly slots: SlotsService) {}
 
   /**
@@ -125,7 +133,21 @@ export class BookingsService {
    * `no_confirmed_booking_overlap` exclusion constraint remains the final
    * guard: concurrent overlaps raise 23P01 and are mapped to 409 below.
    */
-  async create(handle: string, input: unknown): Promise<{ booking: CreatedBooking }> {
+  async create(
+    handle: string,
+    input: unknown,
+    clientKey = 'unknown',
+  ): Promise<{ booking: CreatedBooking }> {
+    const allowance = this.bookingLimiter.consume(`${clientKey}|${handle.toLowerCase()}`);
+    if (!allowance.allowed) {
+      throw new HttpException(
+        {
+          ...RATE_LIMITED,
+          message: 'Too many booking attempts. Please wait a few minutes and try again.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
       throw new BadRequestException('Request body must be a JSON object');
     }

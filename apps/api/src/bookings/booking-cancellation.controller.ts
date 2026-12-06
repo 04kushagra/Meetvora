@@ -1,4 +1,5 @@
-import { Body, Controller, HttpCode, Param, Post } from '@nestjs/common';
+import { Body, Controller, HttpCode, Param, Post, Req } from '@nestjs/common';
+import type { Request } from 'express';
 import {
   BookingCancellationService,
   type CancelledBooking,
@@ -12,9 +13,10 @@ export class BookingCancellationController {
   @Post(':reference/cancel')
   @HttpCode(200)
   async cancel(
+    @Req() req: Request,
     @Param('reference') reference: string,
     @Body() body: unknown,
   ): Promise<{ booking: CancelledBooking }> {
-    return this.cancellation.cancel(reference, body);
+    return this.cancellation.cancel(reference, body, req.ip ?? 'unknown');
   }
 }

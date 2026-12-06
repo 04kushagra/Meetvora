@@ -57,7 +57,8 @@
     "test:notifications:ui": "node tests/notifications.ui.e2e.mjs",
     "test:emails": "npm run build -w @meetvora/api && node tests/emails.integration.mjs",
     "test:emails:ui": "node tests/emails.ui.e2e.mjs",
-    "test:ui-states": "node tests/ui-states.ui.e2e.mjs"
+    "test:ui-states": "node tests/ui-states.ui.e2e.mjs",
+    "test:security": "npm run build -w @meetvora/api && node tests/security.integration.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

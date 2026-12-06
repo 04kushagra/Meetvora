@@ -23,9 +23,14 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   async login(
     @Body() body: { email?: unknown; password?: unknown },
+    @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
   ): Promise<{ user: SessionUser }> {
-    const { user, token } = await this.authService.login(body?.email, body?.password);
+    const { user, token } = await this.authService.login(
+      body?.email,
+      body?.password,
+      req.ip ?? 'unknown',
+    );
     res.setHeader('Set-Cookie', sessionCookie(token));
     return { user };
   }

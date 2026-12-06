@@ -1,11 +1,14 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import type { PoolClient } from 'pg';
 import { getPool } from '../db';
+import { FixedWindowRateLimiter, RATE_LIMITED } from '../rate-limit';
 import { hashAccessToken } from './booking-token';
 
 export type CancelledBooking = {
@@ -41,6 +44,9 @@ type BookingRow = {
 
 const ALLOWED = ['token'];
 const CANCELLATION_WINDOW_MS = 60 * 60 * 1000;
+/** Cancel attempts per client + public reference, to slow token guessing. */
+const CANCEL_LIMIT = 30;
+const CANCEL_WINDOW_MS = 10 * 60_000;
 
 function cancellationClosed(): ConflictException {
   return new ConflictException({
@@ -122,6 +128,8 @@ async function recordCancellation(client: PoolClient, row: BookingRow): Promise<
 
 @Injectable()
 export class BookingCancellationService {
+  private readonly cancelLimiter = new FixedWindowRateLimiter(CANCEL_LIMIT, CANCEL_WINDOW_MS);
+
   /**
    * Cancel a booking with its one-time access token (MZ-018). The public
    * reference alone is not sufficient: the SHA-256 hash must match the
@@ -129,7 +137,21 @@ export class BookingCancellationService {
    * before the start; cancelled slots are released because slot generation
    * only blocks confirmed bookings.
    */
-  async cancel(reference: string, input: unknown): Promise<{ booking: CancelledBooking }> {
+  async cancel(
+    reference: string,
+    input: unknown,
+    clientKey = 'unknown',
+  ): Promise<{ booking: CancelledBooking }> {
+    const allowance = this.cancelLimiter.consume(`${clientKey}|${reference}`);
+    if (!allowance.allowed) {
+      throw new HttpException(
+        {
+          ...RATE_LIMITED,
+          message: 'Too many cancellation attempts. Please wait a few minutes and try again.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
       throw new BadRequestException('Request body must be a JSON object');
     }
