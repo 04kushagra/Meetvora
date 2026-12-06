@@ -47,7 +47,7 @@ async function main() {
     await page.getByTestId('login-email').fill(EMAIL);
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
-    await page.getByTestId('tab-availability').click();
+    await page.getByTestId('tab-meeting-types').click();
     await page.getByTestId('meeting-types-panel').waitFor({ state: 'visible' });
 
     const ownerTypes = () =>
@@ -92,9 +92,9 @@ async function main() {
       JSON.stringify(publicAfter.types),
     );
 
-    // Persistence across reload (editor reopens on My Card; navigate back)
+    // Persistence across reload (the dashboard reopens on Overview; navigate back)
     await page.reload({ waitUntil: 'networkidle' });
-    await page.getByTestId('tab-availability').click();
+    await page.getByTestId('tab-meeting-types').click();
     await page.getByTestId('meeting-types-panel').waitFor({ state: 'visible' });
     check(
       'disabled type survives reload',

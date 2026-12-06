@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { colors, radii, shadow } from './theme';
 import { Avatar, Btn, EmptyState, Icon, Panel, SectionTitle } from './ui';
 import { cardUrl } from './router';
@@ -9,19 +9,25 @@ import { useAuth } from './auth';
 import CardEditor from './CardEditor';
 
 type TabKey =
+  | 'overview'
   | 'my-card'
   | 'availability'
+  | 'meeting-types'
   | 'bookings'
   | 'leads'
   | 'analytics'
+  | 'notifications'
   | 'emails';
 
 const TABS: { key: TabKey; label: string }[] = [
+  { key: 'overview', label: 'Overview' },
   { key: 'my-card', label: 'My Card' },
   { key: 'availability', label: 'Availability' },
+  { key: 'meeting-types', label: 'Meeting Types' },
   { key: 'bookings', label: 'Bookings' },
   { key: 'leads', label: 'Leads' },
   { key: 'analytics', label: 'Analytics' },
+  { key: 'notifications', label: 'Notifications' },
   { key: 'emails', label: 'Emails' },
 ];
 
@@ -52,12 +58,11 @@ function LogoMark() {
    mirror the reference layouts with honest empty states. */
 
 function AvailabilityPanel() {
-  return (
-    <div style={{ display: 'grid', gap: '1.2rem' }}>
-      <AvailabilityEditor />
-      <MeetingTypesEditor />
-    </div>
-  );
+  return <AvailabilityEditor />;
+}
+
+function MeetingTypesPanel() {
+  return <MeetingTypesEditor />;
 }
 
 function BookingsPanel() {
@@ -612,6 +617,287 @@ function AnalyticsPanel({ timezone }: { timezone: string }) {
   );
 }
 
+function NotificationsPanel() {
+  return (
+    <div data-testid="notifications-panel" style={{ display: 'grid', gap: '1rem' }}>
+      <div>
+        <h2 style={{ fontSize: '1.25rem', color: colors.text }}>Notifications</h2>
+        <p style={{ color: colors.muted, fontSize: '0.9rem', marginTop: '0.25rem' }}>
+          Booking alerts and cancellations for your card.
+        </p>
+      </div>
+      <EmptyState
+        icon="bell"
+        message="No notifications yet. New bookings and cancellations will appear here."
+      />
+    </div>
+  );
+}
+
+type OverviewData = {
+  metrics: {
+    upcomingBookings: number;
+    leads: number;
+    cardViews7d: number;
+  };
+  nextBookings: {
+    reference: string;
+    visitorName: string;
+    visitorEmail: string;
+    meetingTitle: string;
+    startAt: string;
+    endAt: string;
+  }[];
+};
+
+function overviewDate(iso: string, timezone: string): { month: string; day: string } {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    month: 'short',
+    day: 'numeric',
+  }).formatToParts(new Date(iso));
+  return {
+    month: parts.find((part) => part.type === 'month')?.value ?? '',
+    day: parts.find((part) => part.type === 'day')?.value ?? '',
+  };
+}
+
+function overviewTime(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    weekday: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+function OverviewPanel({
+  timezone,
+  displayName,
+  onNavigate,
+}: {
+  timezone: string;
+  displayName: string;
+  onNavigate: (tab: TabKey) => void;
+}) {
+  const [data, setData] = useState<OverviewData | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setError(null);
+    fetch('/api/v1/me/overview')
+      .then(async (res) => {
+        const body: { message?: unknown } & Partial<OverviewData> = await res
+          .json()
+          .catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof body.message === 'string' ? body.message : 'Could not load your overview.',
+          );
+        }
+        return body as OverviewData;
+      })
+      .then((summary) => {
+        if (cancelled) return;
+        setData(summary);
+        setStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message || 'Could not load your overview.');
+        setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const metrics = data?.metrics;
+  const stats: { key: string; icon: 'calendar' | 'users' | 'eye'; label: string; value: string }[] = [
+    {
+      key: 'upcoming',
+      icon: 'calendar',
+      label: 'Upcoming bookings',
+      value: metrics ? String(metrics.upcomingBookings) : '…',
+    },
+    { key: 'leads', icon: 'users', label: 'Captured leads', value: metrics ? String(metrics.leads) : '…' },
+    {
+      key: 'views',
+      icon: 'eye',
+      label: 'Card views · last 7 days',
+      value: metrics ? String(metrics.cardViews7d) : '…',
+    },
+  ];
+
+  return (
+    <div data-testid="overview-panel" style={{ display: 'grid', gap: '1.2rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+          gap: '1rem',
+          flexWrap: 'wrap',
+        }}
+      >
+        <div>
+          <h2 style={{ fontSize: '1.35rem', color: colors.text }}>
+            Welcome back{displayName ? `, ${displayName}` : ''}
+          </h2>
+          <p style={{ color: colors.muted, fontSize: '0.92rem', marginTop: '0.25rem' }}>
+            Your card, meetings and leads at a glance · times shown in {timezone}
+          </p>
+        </div>
+        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <Btn variant="outline" size="sm" onClick={() => onNavigate('my-card')}>
+            Edit card
+          </Btn>
+          <Btn variant="outline" size="sm" onClick={() => onNavigate('availability')}>
+            Availability
+          </Btn>
+          <Btn variant="outline" size="sm" onClick={() => onNavigate('bookings')}>
+            All bookings
+          </Btn>
+        </div>
+      </div>
+
+      {status === 'loading' && (
+        <p data-testid="overview-loading" style={{ color: colors.muted, fontSize: '0.9rem' }}>
+          Loading your overview…
+        </p>
+      )}
+      {status === 'error' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+          <p role="alert" data-testid="overview-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
+            {error}
+          </p>
+          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+            Retry
+          </Btn>
+        </div>
+      )}
+
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(12rem, 1fr))',
+          gap: '1rem',
+        }}
+      >
+        {stats.map((stat) => (
+          <Panel key={stat.key} style={{ padding: '1rem 1.1rem' }}>
+            <p
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.45rem',
+                color: colors.muted,
+                fontSize: '0.85rem',
+                marginBottom: '0.4rem',
+              }}
+            >
+              <span style={{ color: colors.primary, display: 'inline-flex' }}>
+                <Icon name={stat.icon} size={15} />
+              </span>
+              {stat.label}
+            </p>
+            <p
+              data-testid={`overview-metric-${stat.key}`}
+              style={{ fontSize: '1.9rem', fontWeight: 800, color: colors.text }}
+            >
+              {stat.value}
+            </p>
+          </Panel>
+        ))}
+      </div>
+
+      <Panel>
+        <SectionTitle icon="calendar">Next confirmed bookings</SectionTitle>
+        {status === 'ready' && data && data.nextBookings.length === 0 && (
+          <div data-testid="overview-empty" style={{ marginTop: '1rem' }}>
+            <EmptyState
+              icon="calendar"
+              message="No upcoming meetings. Share your card link to fill your calendar."
+            />
+          </div>
+        )}
+        {status === 'ready' && data && data.nextBookings.length > 0 && (
+          <div style={{ display: 'grid', gap: '0.65rem', marginTop: '1rem' }}>
+            {data.nextBookings.map((booking) => {
+              const date = overviewDate(booking.startAt, timezone);
+              return (
+                <div
+                  key={booking.reference}
+                  data-testid="overview-next-booking"
+                  data-reference={booking.reference}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: '3.5rem minmax(0, 1fr) auto',
+                    gap: '0.9rem',
+                    alignItems: 'center',
+                    border: `1px solid ${colors.border}`,
+                    borderRadius: radii.lg,
+                    padding: '0.75rem 0.9rem',
+                  }}
+                >
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      textAlign: 'center',
+                      background: colors.primarySoft,
+                      color: colors.primary,
+                      borderRadius: radii.md,
+                      padding: '0.35rem 0.2rem',
+                      lineHeight: 1.1,
+                    }}
+                  >
+                    <div style={{ fontSize: '0.7rem', fontWeight: 700, textTransform: 'uppercase' }}>
+                      {date.month}
+                    </div>
+                    <div style={{ fontSize: '1.15rem', fontWeight: 800 }}>{date.day}</div>
+                  </div>
+                  <div style={{ minWidth: 0 }}>
+                    <p
+                      style={{
+                        color: colors.text,
+                        fontWeight: 700,
+                        fontSize: '0.94rem',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {booking.visitorName}
+                    </p>
+                    <p
+                      style={{
+                        color: colors.muted,
+                        fontSize: '0.85rem',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                      }}
+                    >
+                      {booking.meetingTitle} · {booking.visitorEmail}
+                    </p>
+                  </div>
+                  <span style={{ color: colors.muted, fontSize: '0.86rem', fontWeight: 600 }}>
+                    {overviewTime(booking.startAt, timezone)}
+                  </span>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </Panel>
+    </div>
+  );
+}
+
 function EmailsPanel() {
   return (
     <div style={{ display: 'grid', gap: '1rem' }}>
@@ -668,7 +954,7 @@ function EmailsPanel() {
 
 export default function Dashboard() {
   const { user, logout } = useAuth();
-  const [tab, setTab] = useState<TabKey>('my-card');
+  const [tab, setTab] = useState<TabKey>('overview');
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
 
   const canonical = user ? cardUrl(user.handle) : '';
@@ -685,18 +971,44 @@ export default function Dashboard() {
 
   const timezone = user?.timezone ?? 'Asia/Calcutta';
 
+  const onTabKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    let next: number | null = null;
+    if (event.key === 'ArrowRight') next = (index + 1) % TABS.length;
+    else if (event.key === 'ArrowLeft') next = (index - 1 + TABS.length) % TABS.length;
+    else if (event.key === 'Home') next = 0;
+    else if (event.key === 'End') next = TABS.length - 1;
+    if (next === null) return;
+    event.preventDefault();
+    setTab(TABS[next].key);
+    const buttons =
+      event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    buttons?.[next]?.focus();
+  };
+
   function renderTab(): ReactNode {
     switch (tab) {
+      case 'overview':
+        return (
+          <OverviewPanel
+            timezone={timezone}
+            displayName={user?.displayName ?? ''}
+            onNavigate={setTab}
+          />
+        );
       case 'my-card':
         return <CardEditor />;
       case 'availability':
         return <AvailabilityPanel />;
+      case 'meeting-types':
+        return <MeetingTypesPanel />;
       case 'bookings':
         return <BookingsPanel />;
       case 'leads':
         return <LeadsPanel timezone={timezone} />;
       case 'analytics':
         return <AnalyticsPanel timezone={timezone} />;
+      case 'notifications':
+        return <NotificationsPanel />;
       case 'emails':
         return <EmailsPanel />;
     }
@@ -824,6 +1136,7 @@ export default function Dashboard() {
         <div
           role="tablist"
           aria-label="Dashboard sections"
+          aria-orientation="horizontal"
           className="tab-scroll"
           style={{
             display: 'flex',
@@ -832,7 +1145,7 @@ export default function Dashboard() {
             margin: '0 auto',
           }}
         >
-          {TABS.map((t) => {
+          {TABS.map((t, index) => {
             const active = t.key === tab;
             return (
               <button
@@ -843,6 +1156,8 @@ export default function Dashboard() {
                 aria-selected={active}
                 aria-controls={`panel-${t.key}`}
                 data-testid={`tab-${t.key}`}
+                tabIndex={active ? 0 : -1}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
                 onClick={() => setTab(t.key)}
                 style={{
                   flex: '1 0 auto',

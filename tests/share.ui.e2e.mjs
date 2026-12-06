@@ -54,6 +54,7 @@ async function main() {
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
     await page.getByTestId('card-url').waitFor({ state: 'visible' });
+    await page.getByTestId('tab-my-card').click();
 
     const canonical = (await page.getByTestId('card-url').innerText()).trim();
     const handle = await page.evaluate(() =>

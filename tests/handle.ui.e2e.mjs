@@ -51,6 +51,7 @@ async function main() {
     await page.getByTestId('login-email').fill(EMAIL);
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
+    await page.getByTestId('tab-my-card').click();
     await page.getByTestId('field-handle').waitFor({ state: 'visible' });
 
     original = await page.getByTestId('field-handle').inputValue();

@@ -72,6 +72,7 @@ async function main() {
     await page.getByTestId('login-email').fill(EMAIL);
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
+    await page.getByTestId('tab-my-card').click();
     await page.getByTestId('theme-swatches').waitFor({ state: 'visible' });
 
     const swatches = page.getByTestId('theme-swatch');
@@ -111,6 +112,7 @@ async function main() {
     check('selected theme persists through PATCH /me/card', saved, target);
 
     await page.reload({ waitUntil: 'networkidle' });
+    await page.getByTestId('tab-my-card').click();
     await page.getByTestId('theme-swatches').waitFor({ state: 'visible' });
     const restored = await page
       .locator('[data-testid="theme-swatch"][data-selected="true"]')

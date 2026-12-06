@@ -63,9 +63,9 @@ async function main() {
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
     await page.getByTestId('dashboard-private').waitFor({ state: 'visible' });
-    const tabSelected = await page.getByTestId('tab-my-card').getAttribute('aria-selected');
+    const tabSelected = await page.getByTestId('tab-overview').getAttribute('aria-selected');
     const priyaUrl = ((await page.getByTestId('card-url').textContent()) ?? '').includes('priya');
-    check('valid login opens the dashboard for Priya', tabSelected === 'true' && priyaUrl);
+    check('valid login opens the dashboard overview for Priya', tabSelected === 'true' && priyaUrl);
 
     // 4. Refresh retains the authenticated state (server-side session cookie).
     await page.reload({ waitUntil: 'networkidle' });

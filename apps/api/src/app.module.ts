@@ -7,6 +7,7 @@ import { BookingsModule } from './bookings/bookings.module';
 import { CardModule } from './card/card.module';
 import { LeadsModule } from './leads/leads.module';
 import { MeetingTypesModule } from './meeting-types/meeting-types.module';
+import { OverviewModule } from './overview/overview.module';
 import { SlotsModule } from './slots/slots.module';
 import { config } from './config';
 import { OwnerScopeFixtureController } from './fixture/owner-scope.controller';
@@ -23,6 +24,7 @@ const testControllers =
     MeetingTypesModule,
     LeadsModule,
     AnalyticsModule,
+    OverviewModule,
     SlotsModule,
     BookingsModule,
   ],

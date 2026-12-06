@@ -68,6 +68,7 @@ async function main() {
     await page.getByTestId('login-email').fill(EMAIL);
     await page.getByTestId('login-password').fill(PASSWORD);
     await page.getByTestId('login-submit').click();
+    await page.getByTestId('tab-my-card').click();
     await page.getByTestId('links-manager').waitFor({ state: 'visible' });
 
     // Cleanup leftovers from an earlier crashed run
@@ -123,6 +124,7 @@ async function main() {
     // AC2: order survives a full refresh (server-side positions)
     const beforeReload = await labels(page);
     await page.reload({ waitUntil: 'networkidle' });
+    await page.getByTestId('tab-my-card').click();
     await page.getByTestId('links-manager').waitFor({ state: 'visible' });
     const persisted = await waitFor(async () =>
       JSON.stringify(await labels(page)) === JSON.stringify(beforeReload),
@@ -151,6 +153,7 @@ async function main() {
       initialLinks,
     );
     await page.reload({ waitUntil: 'networkidle' });
+    await page.getByTestId('tab-my-card').click();
     await page.getByTestId('links-manager').waitFor({ state: 'visible' });
 
     // Final state equals the seeded state
