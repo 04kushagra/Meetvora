@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
-import { createHash } from 'crypto';
 import { getPool } from '../db';
+import { hashAccessToken } from './booking-token';
 
 type InviteRow = {
   public_reference: string;
@@ -92,7 +92,7 @@ export class BookingCalendarService {
     if (typeof token !== 'string' || token.length === 0) {
       throw new NotFoundException('Booking not found');
     }
-    const hash = createHash('sha256').update(token).digest('hex');
+    const hash = hashAccessToken(token);
     const { rows } = await getPool().query<InviteRow>(
       `SELECT b.public_reference, b.visitor_name, b.visitor_email, b.visitor_timezone,
               b.note, b.start_at, b.end_at, b.created_at,

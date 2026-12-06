@@ -4,10 +4,11 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { createHash, randomBytes } from 'crypto';
+import { randomBytes } from 'crypto';
 import { getPool } from '../db';
 import { SlotsService } from '../slots/slots.service';
 import { dateInZone, isValidTimeZone } from '../slots/timezone';
+import { hashAccessToken, newAccessToken } from './booking-token';
 
 export type CreatedBooking = {
   reference: string;
@@ -79,15 +80,6 @@ function parseNote(value: unknown): string | null {
 
 function newReference(): string {
   return `MV-${randomBytes(8).toString('hex').toUpperCase()}`;
-}
-
-/** Booking-management secret; only its SHA-256 hash is stored (MZ-017/MZ-018). */
-function newAccessToken(): string {
-  return randomBytes(24).toString('base64url');
-}
-
-function hashAccessToken(token: string): string {
-  return createHash('sha256').update(token).digest('hex');
 }
 
 function isExclusionViolation(err: unknown): boolean {

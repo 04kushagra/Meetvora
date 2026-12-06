@@ -14,6 +14,16 @@ type CreatedBooking = {
   durationMinutes: number;
   meetingType: { id: string; title: string };
 };
+type CancelledBooking = {
+  reference: string;
+  status: 'cancelled';
+  startAt: string;
+  endAt: string;
+  timezone: string;
+  durationMinutes: number;
+  cancelledAt: string;
+  meetingType: { id: string; title: string };
+};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -56,9 +66,9 @@ function dateInZone(iso: string, timeZone: string): string {
 }
 
 /**
- * Public slot picker (MZ-014): meeting type + visitor date/timezone,
- * with UTC instants from the API formatted in the visitor's zone.
- * Booking submission itself arrives with MZ-015.
+ * Public slot picker (MZ-014), booking form (MZ-015), calendar download
+ * (MZ-017) and token-protected cancellation (MZ-018). UTC instants from the
+ * API are displayed in the visitor's zone.
  */
 export default function BookingSlots({ handle, theme }: { handle: string; theme: CardTheme }) {
   const detected = useMemo(
@@ -80,6 +90,10 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
   const [formError, setFormError] = useState<string | null>(null);
   const [slotError, setSlotError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<CreatedBooking | null>(null);
+  const [cancelled, setCancelled] = useState<CancelledBooking | null>(null);
+  const [cancelStage, setCancelStage] = useState<'idle' | 'confirm'>('idle');
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
 
   useEffect(() => {
@@ -179,6 +193,9 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
       }
       if (data.booking) {
         setConfirmed(data.booking);
+        setCancelled(null);
+        setCancelStage('idle');
+        setCancelError(null);
         setSelected(null);
         setName('');
         setEmail('');
@@ -191,7 +208,142 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
     }
   }
 
+  async function cancelBooking() {
+    if (!confirmed) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await fetch(
+        `/api/v1/public/bookings/${encodeURIComponent(confirmed.reference)}/cancel`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: confirmed.accessToken }),
+        },
+      );
+      const data: {
+        booking?: CancelledBooking;
+        message?: unknown;
+        error?: unknown;
+      } = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409 && data.error === 'CANCELLATION_CLOSED') {
+          setCancelError('Cancellations close one hour before the start time.');
+        } else if (res.status === 404) {
+          setCancelError('This booking link is no longer valid.');
+        } else {
+          setCancelError(
+            typeof data.message === 'string' ? data.message : 'Could not cancel the booking.',
+          );
+        }
+        return;
+      }
+      if (data.booking) {
+        setCancelled(data.booking);
+        setConfirmed(null);
+        setCancelStage('idle');
+      }
+    } catch {
+      setCancelError('Could not cancel the booking. Please try again.');
+    } finally {
+      setCancelling(false);
+    }
+  }
+
   const zones = useMemo(() => [detected, ...COMMON_ZONES].filter((z, i, all) => all.indexOf(z) === i), [detected]);
+
+  const cancelControls = (
+    <div
+      style={{
+        marginTop: '0.9rem',
+        paddingTop: '0.8rem',
+        borderTop: `1px solid ${theme.border}`,
+      }}
+    >
+      {cancelStage === 'idle' ? (
+        <button
+          type="button"
+          data-testid="booking-cancel"
+          onClick={() => {
+            setCancelError(null);
+            setCancelStage('confirm');
+          }}
+          style={{
+            background: 'transparent',
+            border: `1px solid ${theme.border}`,
+            color: theme.muted,
+            borderRadius: radii.sm,
+            padding: '0.4rem 0.75rem',
+            fontSize: '0.82rem',
+            cursor: 'pointer',
+          }}
+        >
+          Cancel booking
+        </button>
+      ) : (
+        <div
+          data-testid="booking-cancel-confirm-panel"
+          style={{
+            background: theme.bg,
+            border: `1px solid ${theme.border}`,
+            borderRadius: radii.sm,
+            padding: '0.7rem 0.8rem',
+          }}
+        >
+          <p style={{ fontSize: '0.86rem', margin: '0 0 0.6rem' }}>
+            Cancel this booking? The slot will be released and this booking link will stop working.
+          </p>
+          <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              data-testid="booking-cancel-confirm"
+              disabled={cancelling}
+              onClick={() => void cancelBooking()}
+              style={{
+                background: theme.accent,
+                border: `1px solid ${theme.accent}`,
+                color: '#fff',
+                borderRadius: radii.sm,
+                padding: '0.4rem 0.75rem',
+                fontSize: '0.82rem',
+                fontWeight: 600,
+                cursor: cancelling ? 'wait' : 'pointer',
+                opacity: cancelling ? 0.7 : 1,
+              }}
+            >
+              {cancelling ? 'Cancelling…' : 'Yes, cancel booking'}
+            </button>
+            <button
+              type="button"
+              data-testid="booking-cancel-dismiss"
+              disabled={cancelling}
+              onClick={() => setCancelStage('idle')}
+              style={{
+                background: 'transparent',
+                border: `1px solid ${theme.border}`,
+                color: theme.text,
+                borderRadius: radii.sm,
+                padding: '0.4rem 0.75rem',
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+              }}
+            >
+              Keep booking
+            </button>
+          </div>
+        </div>
+      )}
+      {cancelError && (
+        <p
+          role="alert"
+          data-testid="booking-cancel-error"
+          style={{ color: theme.accent, fontSize: '0.82rem', margin: '0.6rem 0 0' }}
+        >
+          {cancelError}
+        </p>
+      )}
+    </div>
+  );
 
   return (
     <section
@@ -206,7 +358,52 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
         color: theme.text,
       }}
     >
-      {confirmed ? (
+      {cancelled ? (
+        <div data-testid="booking-cancelled">
+          <h2 style={{ fontSize: '1.05rem', margin: 0 }}>Booking cancelled</h2>
+          <p style={{ color: theme.muted, fontSize: '0.88rem', margin: '0.35rem 0 0.9rem' }}>
+            Your {cancelled.durationMinutes}-minute {cancelled.meetingType.title} was cancelled and
+            the slot is available again.
+          </p>
+          <p
+            data-testid="booking-cancelled-when"
+            style={{ fontSize: '0.95rem', margin: '0 0 0.5rem' }}
+          >
+            <strong>{dateInZone(cancelled.startAt, cancelled.timezone)}</strong> ·{' '}
+            {timeInZone(cancelled.startAt, cancelled.timezone)} ({cancelled.timezone})
+          </p>
+          <p style={{ fontSize: '0.9rem', margin: '0 0 0.5rem' }}>
+            Reference:{' '}
+            <strong data-testid="booking-cancelled-reference" style={{ fontFamily: 'monospace' }}>
+              {cancelled.reference}
+            </strong>
+          </p>
+          <p style={{ fontSize: '0.9rem', margin: '0 0 1rem' }}>
+            Status: <strong data-testid="booking-cancelled-status">{cancelled.status}</strong>
+          </p>
+          <button
+            type="button"
+            data-testid="booking-another"
+            onClick={() => {
+              setCancelled(null);
+              setRefreshKey((key) => key + 1);
+            }}
+            style={{
+              background: theme.accent,
+              border: `1px solid ${theme.accent}`,
+              color: '#fff',
+              borderRadius: radii.sm,
+              padding: '0.45rem 0.85rem',
+              fontSize: '0.88rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            Book another time
+          </button>
+
+        </div>
+      ) : confirmed ? (
         <div data-testid="booking-confirm">
           <h2 style={{ fontSize: '1.05rem', margin: 0 }}>You&apos;re booked!</h2>
           <p style={{ color: theme.muted, fontSize: '0.88rem', margin: '0.35rem 0 0.9rem' }}>
@@ -265,6 +462,7 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
           >
             Book another time
           </button>
+          {cancelControls}
         </div>
       ) : (
         <>
