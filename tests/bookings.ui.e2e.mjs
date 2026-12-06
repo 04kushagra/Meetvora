@@ -205,6 +205,12 @@ async function main() {
     );
     check('conflicting attempt created no second booking', count[0].n === 1, JSON.stringify(count));
   } finally {
+    await db
+      .query(
+        'DELETE FROM activity_events WHERE booking_id IN (SELECT id FROM bookings WHERE visitor_email LIKE $1)',
+        [`${prefix}%`],
+      )
+      .catch(() => {});
     await db.query('DELETE FROM bookings WHERE visitor_email LIKE $1', [`${prefix}%`]).catch(() => {});
     await db.query('DELETE FROM leads WHERE normalized_email LIKE $1', [`${prefix}%`]).catch(() => {});
     await db.end().catch(() => {});

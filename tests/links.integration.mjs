@@ -171,8 +171,9 @@ async function main() {
       JSON.stringify(pub.card.links?.map((l) => l.label)),
     );
     check(
-      'public links expose label+url only',
-      pub.card.links.every((l) => Object.keys(l).sort().join(',') === 'label,url'),
+      'public links expose an id, label and url only',
+      pub.card.links.every((l) => Object.keys(l).sort().join(',') === 'id,label,url'),
+      JSON.stringify(pub.card.links?.[0]),
     );
   } finally {
     // Restore the demo card's original links. Ids may no longer exist (the test

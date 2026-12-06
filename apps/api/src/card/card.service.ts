@@ -1,6 +1,8 @@
 import {
   BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -27,6 +29,14 @@ const CARD_SELECT = `
          c.avatar_url, c.theme_key, c.is_published, u.handle, u.display_name
     FROM cards c
     JOIN users u ON u.id = c.user_id`;
+
+/** Public analytics event types (MZ-021). Booking events are server-owned. */
+const PUBLIC_EVENT_TYPES = new Set(['card_view', 'card_save', 'link_click']);
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Fixed-window public event limit per client/handle; generous enough for real cards. */
+const EVENT_WINDOW_MS = 60_000;
+const EVENT_LIMIT = 120;
+const EVENT_BUCKET_SWEEP = 1_000;
 
 const MAX_LINKS = 20;
 const MAX_LABEL = 80;
@@ -116,6 +126,26 @@ function toPublicCard(row: CardRow): Record<string, unknown> {
 
 @Injectable()
 export class CardService {
+  /** In-memory fixed-window counters for anonymous public events. */
+  private readonly eventBuckets = new Map<string, { count: number; resetAt: number }>();
+
+  private consumeEventAllowance(key: string): boolean {
+    const now = Date.now();
+    if (this.eventBuckets.size > EVENT_BUCKET_SWEEP) {
+      for (const [bucketKey, bucket] of this.eventBuckets) {
+        if (bucket.resetAt <= now) this.eventBuckets.delete(bucketKey);
+      }
+    }
+    const bucket = this.eventBuckets.get(key);
+    if (!bucket || bucket.resetAt <= now) {
+      this.eventBuckets.set(key, { count: 1, resetAt: now + EVENT_WINDOW_MS });
+      return true;
+    }
+    if (bucket.count >= EVENT_LIMIT) return false;
+    bucket.count += 1;
+    return true;
+  }
+
   /** Owner's card (auto-creates an empty one so GET never fails for a valid owner). */
   async getOwnedCard(ownerId: string): Promise<Record<string, unknown>> {
     const pool = getPool();
@@ -355,17 +385,36 @@ export class CardService {
    * Record an anonymous public engagement event (MZ-009: card_save only).
    * Public clients may never write booking events; MZ-021 extends this set.
    */
-  async recordPublicEvent(handle: string, input: unknown): Promise<void> {
+  /**
+   * Anonymous public analytics (MZ-021): card_view, card_save and link_click.
+   * Identity is always resolved from the published handle; link ids must
+   * belong to that card. Booking events are written server-side only.
+   */
+  async recordPublicEvent(handle: string, input: unknown, clientKey: string): Promise<void> {
     if (typeof input !== 'object' || input === null || Array.isArray(input)) {
       throw new BadRequestException('Request body must be a JSON object');
     }
     for (const key of Object.keys(input)) {
-      if (key !== 'type') throw new BadRequestException(`Unknown field: ${key}`);
+      if (key !== 'type' && key !== 'linkId') {
+        throw new BadRequestException(`Unknown field: ${key}`);
+      }
     }
-    const type = (input as { type?: unknown }).type;
-    if (type !== 'card_save') {
+    const { type, linkId } = input as { type?: unknown; linkId?: unknown };
+    if (typeof type !== 'string' || !PUBLIC_EVENT_TYPES.has(type)) {
       throw new BadRequestException('Unsupported event type');
     }
+    if (linkId !== undefined) {
+      if (type !== 'link_click') {
+        throw new BadRequestException('linkId is only valid for link_click');
+      }
+      if (typeof linkId !== 'string' || !UUID_RE.test(linkId)) {
+        throw new BadRequestException('linkId must be a UUID');
+      }
+    }
+    if (type === 'link_click' && linkId === undefined) {
+      throw new BadRequestException('linkId is required for link_click');
+    }
+
     const { rows } = await getPool().query<{ card_id: string; owner_id: string }>(
       `SELECT c.id AS card_id, c.user_id AS owner_id
          FROM cards c JOIN users u ON u.id = c.user_id
@@ -373,9 +422,31 @@ export class CardService {
       [handle],
     );
     if (!rows[0]) throw new NotFoundException('Card not found');
+    const card = rows[0];
+
+    if (linkId !== undefined) {
+      const { rows: links } = await getPool().query(
+        'SELECT id FROM card_links WHERE id = $1 AND card_id = $2',
+        [linkId, card.card_id],
+      );
+      if (!links[0]) throw new BadRequestException('linkId does not belong to this card');
+    }
+
+    if (!this.consumeEventAllowance(`${clientKey}|${handle}`)) {
+      throw new HttpException(
+        {
+          statusCode: HttpStatus.TOO_MANY_REQUESTS,
+          error: 'RATE_LIMITED',
+          message: 'Too many analytics events. Please retry shortly.',
+        },
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     await getPool().query(
-      'INSERT INTO activity_events (owner_id, card_id, event_type) VALUES ($1, $2, $3)',
-      [rows[0].owner_id, rows[0].card_id, type],
+      `INSERT INTO activity_events (owner_id, card_id, link_id, event_type)
+       VALUES ($1, $2, $3, $4)`,
+      [card.owner_id, card.card_id, linkId ?? null, type],
     );
   }
 
@@ -386,7 +457,7 @@ export class CardService {
     );
     if (!rows[0]) throw new NotFoundException('Card not found');
     const { rows: links } = await getPool().query(
-      'SELECT label, url FROM card_links WHERE card_id = $1 ORDER BY position, id',
+      'SELECT id, label, url FROM card_links WHERE card_id = $1 ORDER BY position, id',
       [rows[0].id],
     );
     return { ...toPublicCard(rows[0]), links };

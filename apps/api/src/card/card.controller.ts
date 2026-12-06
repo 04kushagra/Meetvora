@@ -10,6 +10,7 @@ import {
   Req,
   UseGuards,
 } from '@nestjs/common';
+import type { Request } from 'express';
 import type { AuthenticatedRequest } from '../auth/session.guard';
 import { SessionGuard } from '../auth/session.guard';
 import { CardService } from './card.service';
@@ -51,13 +52,14 @@ export class CardController {
     return { card: await this.cards.getPublicCard(handle) };
   }
 
-  /** POST /api/v1/public/cards/:handle/events — anonymous card_save tracking (MZ-009). */
+  /** POST /api/v1/public/cards/:handle/events — anonymous analytics (MZ-009/MZ-021). */
   @Post('public/cards/:handle/events')
   @HttpCode(204)
   async recordPublicEvent(
+    @Req() req: Request,
     @Param('handle') handle: string,
     @Body() body: unknown,
   ): Promise<void> {
-    await this.cards.recordPublicEvent(handle, body ?? {});
+    await this.cards.recordPublicEvent(handle, body ?? {}, req.ip ?? 'unknown');
   }
 }

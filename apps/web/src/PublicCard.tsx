@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { colors, radii, shadow } from './theme';
 import { Avatar, Btn, Icon } from './ui';
 import { themeByKey } from './themes';
@@ -7,7 +7,7 @@ import { buildVCard } from './vcard';
 import { copyText } from './clipboard';
 import BookingSlots from './BookingSlots';
 
-type PublicLink = { label: string; url: string };
+type PublicLink = { id: string; label: string; url: string };
 type PublicCardData = {
   handle: string;
   displayName: string;
@@ -31,6 +31,22 @@ export default function PublicCard({ handle }: { handle: string }) {
   const [card, setCard] = useState<PublicCardData | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'missing'>('loading');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const viewedCards = useRef(new Set<string>());
+
+  const trackEvent = useCallback(
+    (payload: { type: 'card_view' | 'card_save' | 'link_click'; linkId?: string }) => {
+      if (!card) return;
+      void fetch(`/api/v1/public/cards/${encodeURIComponent(card.handle)}/events`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        keepalive: true,
+        body: JSON.stringify(payload),
+      }).catch(() => {
+        // Analytics must never block the visitor's action.
+      });
+    },
+    [card],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -53,6 +69,12 @@ export default function PublicCard({ handle }: { handle: string }) {
       cancelled = true;
     };
   }, [handle]);
+
+  useEffect(() => {
+    if (!card || viewedCards.current.has(card.handle)) return;
+    viewedCards.current.add(card.handle);
+    trackEvent({ type: 'card_view' });
+  }, [card, trackEvent]);
 
   const canonical = cardUrl(handle);
 
@@ -84,18 +106,11 @@ export default function PublicCard({ handle }: { handle: string }) {
     anchor.remove();
     window.setTimeout(() => URL.revokeObjectURL(href), 1000);
 
-    void fetch(`/api/v1/public/cards/${encodeURIComponent(card.handle)}/events`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      keepalive: true,
-      body: JSON.stringify({ type: 'card_save' }),
-    }).catch(() => {
-      // The download still succeeded; analytics must never block the save.
-    });
+    trackEvent({ type: 'card_save' });
 
     setFeedback('Contact saved');
     window.setTimeout(() => setFeedback(null), 2000);
-  }, [card]);
+  }, [card, trackEvent]);
 
   if (status === 'loading') {
     return (
@@ -208,11 +223,12 @@ export default function PublicCard({ handle }: { handle: string }) {
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.5rem', marginTop: '0.9rem' }}>
               {card.links.map((l) => (
                 <a
-                  key={l.url}
+                  key={l.id}
                   href={l.url}
                   target="_blank"
                   rel="noreferrer"
                   data-testid="public-link"
+                  onClick={() => trackEvent({ type: 'link_click', linkId: l.id })}
                   style={{
                     display: 'inline-flex',
                     alignItems: 'center',

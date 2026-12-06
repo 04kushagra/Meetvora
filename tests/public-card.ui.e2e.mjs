@@ -121,7 +121,7 @@ async function main() {
       await db
         .query(
           `DELETE FROM activity_events
-            WHERE card_id = $1 AND event_type = 'card_save' AND created_at >= $2`,
+            WHERE card_id = $1 AND event_type IN ('card_save','card_view') AND created_at >= $2`,
           [card.id, testStart],
         )
         .catch(() => {});

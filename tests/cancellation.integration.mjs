@@ -225,7 +225,8 @@ async function main() {
     // AC3: cancellation records analytics, notification and simulated email.
     const { rows: events } = await db.query(
       `SELECT event_type, owner_id, card_id, booking_id
-         FROM activity_events WHERE booking_id = $1`,
+         FROM activity_events
+        WHERE booking_id = $1 AND event_type = 'booking_cancelled'`,
       [storedA[0].id],
     );
     check(
@@ -286,7 +287,7 @@ async function main() {
     );
     const { rows: repeatCounts } = await db.query(
       `SELECT
-         (SELECT count(*)::int FROM activity_events WHERE booking_id = $1) AS events,
+         (SELECT count(*)::int FROM activity_events WHERE booking_id = $1 AND event_type = 'booking_cancelled') AS events,
          (SELECT count(*)::int FROM notifications WHERE event_key = $2) AS notifications,
          (SELECT count(*)::int FROM email_logs WHERE event_key = $3) AS emails`,
       [storedA[0].id, `booking_cancelled:${storedA[0].id}`, `booking_cancelled:${storedA[0].id}:visitor`],
@@ -328,7 +329,7 @@ async function main() {
     );
     const { rows: dCounts } = await db.query(
       `SELECT
-         (SELECT count(*)::int FROM activity_events WHERE booking_id = $1) AS events,
+         (SELECT count(*)::int FROM activity_events WHERE booking_id = $1 AND event_type = 'booking_cancelled') AS events,
          (SELECT count(*)::int FROM notifications WHERE event_key = $2) AS notifications,
          (SELECT count(*)::int FROM email_logs WHERE event_key = $3) AS emails`,
       [dRow[0].id, `booking_cancelled:${dRow[0].id}`, `booking_cancelled:${dRow[0].id}:visitor`],
@@ -377,7 +378,7 @@ async function main() {
     );
     const { rows: lateCounts } = await db.query(
       `SELECT
-         (SELECT count(*)::int FROM activity_events WHERE booking_id = $1) AS events,
+         (SELECT count(*)::int FROM activity_events WHERE booking_id = $1 AND event_type = 'booking_cancelled') AS events,
          (SELECT count(*)::int FROM notifications WHERE event_key = $2) AS notifications,
          (SELECT count(*)::int FROM email_logs WHERE event_key = $3) AS emails`,
       [

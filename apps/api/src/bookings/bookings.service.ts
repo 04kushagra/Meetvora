@@ -21,7 +21,7 @@ export type CreatedBooking = {
   meetingType: { id: string; title: string };
 };
 
-type OwnerRow = { user_id: string; timezone: string };
+type OwnerRow = { card_id: string; user_id: string; timezone: string };
 type TypeRow = { id: string; title: string; duration_minutes: number };
 type ParsedEmail = { display: string; normalized: string };
 
@@ -125,7 +125,7 @@ export class BookingsService {
     const startAt = parseStartAt(body.startAt);
 
     const { rows: owners } = await getPool().query<OwnerRow>(
-      `SELECT c.user_id, u.timezone
+      `SELECT c.id AS card_id, c.user_id, u.timezone
          FROM cards c JOIN users u ON u.id = c.user_id
         WHERE u.handle = $1 AND c.is_published`,
       [handle],
@@ -169,11 +169,12 @@ export class BookingsService {
         [owner.user_id, email.normalized, email.display, name],
       );
       const leadId = leads[0].id;
-      await client.query(
+      const { rows: bookings } = await client.query<{ id: string }>(
         `INSERT INTO bookings
            (owner_id, meeting_type_id, lead_id, visitor_name, visitor_email, visitor_timezone,
             note, start_at, end_at, status, public_reference, cancel_token_hash)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', $10, $11)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', $10, $11)
+         RETURNING id`,
         [
           owner.user_id,
           type.id,
@@ -187,6 +188,13 @@ export class BookingsService {
           reference,
           hashAccessToken(accessToken),
         ],
+      );
+      // MZ-021: booking_created is server-owned analytics, linked to the
+      // owner card, lead and booking in the same transaction.
+      await client.query(
+        `INSERT INTO activity_events (owner_id, card_id, lead_id, booking_id, event_type)
+         VALUES ($1, $2, $3, $4, 'booking_created')`,
+        [owner.user_id, owner.card_id, leadId, bookings[0].id],
       );
       await client.query('COMMIT');
     } catch (err) {

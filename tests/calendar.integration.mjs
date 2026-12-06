@@ -252,8 +252,18 @@ async function main() {
     check('repeat download is stable', again === body);
   } finally {
     if (reference) {
+      await db
+        .query('DELETE FROM activity_events WHERE booking_id IN (SELECT id FROM bookings WHERE public_reference = $1)', [
+          reference,
+        ])
+        .catch(() => {});
       await db.query('DELETE FROM bookings WHERE public_reference = $1', [reference]).catch(() => {});
     }
+    await db
+      .query('DELETE FROM activity_events WHERE booking_id IN (SELECT id FROM bookings WHERE visitor_email = $1)', [
+        visitorEmail,
+      ])
+      .catch(() => {});
     await db.query('DELETE FROM bookings WHERE visitor_email = $1', [visitorEmail]).catch(() => {});
     await db.query('DELETE FROM leads WHERE normalized_email = $1', [visitorEmail]).catch(() => {});
     await db.end().catch(() => {});
