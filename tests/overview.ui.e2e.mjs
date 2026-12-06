@@ -244,7 +244,7 @@ async function main() {
         (await page.getByTestId('panel-overview').isVisible()),
     );
 
-    // Placeholder/capability panels remain reachable.
+    // Capability panels remain reachable.
     for (const [key, panelTestId] of [
       ['meeting-types', 'meeting-types-panel'],
       ['notifications', 'notifications-panel'],
@@ -257,8 +257,11 @@ async function main() {
       );
     }
     check(
-      'notifications placeholder is honest about being empty',
-      (await page.getByTestId('notifications-panel').innerText()).includes('No notifications yet'),
+      'notifications tab shows an honest empty feed',
+      await waitFor(async () =>
+        (await page.getByTestId('notifications-panel').innerText()).includes('No notifications yet'),
+      ),
+      await page.getByTestId('notifications-panel').innerText(),
     );
     await page.getByTestId('tab-notifications').focus();
     await page.keyboard.press('ArrowLeft');

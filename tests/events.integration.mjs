@@ -331,6 +331,16 @@ async function main() {
       `got ${otherEventAfterLimit.status}`,
     );
   } finally {
+    await db
+      .query(
+        `DELETE FROM notifications n
+          USING bookings b
+          WHERE (b.visitor_email LIKE $1 OR b.id = $2::uuid)
+            AND (n.event_key = 'new_booking:' || b.id::text
+              OR n.event_key = 'new_lead:' || b.lead_id::text)`,
+        [`${prefix}%`, demoBookingId],
+      )
+      .catch(() => {});
     if (demoBookingId) {
       await db
         .query('DELETE FROM activity_events WHERE booking_id = $1', [demoBookingId])

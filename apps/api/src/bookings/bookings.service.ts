@@ -84,6 +84,22 @@ function newReference(): string {
   return `MV-${randomBytes(8).toString('hex').toUpperCase()}`;
 }
 
+function formatWhen(timeZone: string, date: Date): string {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone,
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: '2-digit',
+      timeZoneName: 'short',
+    }).format(date);
+  } catch {
+    return date.toISOString();
+  }
+}
+
 function isExclusionViolation(err: unknown): boolean {
   return (
     typeof err === 'object' &&
@@ -157,18 +173,32 @@ export class BookingsService {
     try {
       await client.query('BEGIN');
       // MZ-019: one owner-scoped lead per normalized email; repeat bookings
-      // refresh the display email/name and last-seen timestamp.
-      const { rows: leads } = await client.query<{ id: string }>(
+      // refresh the display email/name and last-seen timestamp. MZ-026 only
+      // emits a new-lead notification when the row is first created.
+      let leadId: string;
+      let isNewLead = false;
+      const { rows: insertedLeads } = await client.query<{ id: string }>(
         `INSERT INTO leads (owner_id, normalized_email, display_email, name, source)
          VALUES ($1, $2, $3, $4, 'booking')
-         ON CONFLICT (owner_id, normalized_email) DO UPDATE
-           SET display_email = EXCLUDED.display_email,
-               name = EXCLUDED.name,
-               last_seen_at = now()
+         ON CONFLICT (owner_id, normalized_email) DO NOTHING
          RETURNING id`,
         [owner.user_id, email.normalized, email.display, name],
       );
-      const leadId = leads[0].id;
+      if (insertedLeads[0]) {
+        leadId = insertedLeads[0].id;
+        isNewLead = true;
+      } else {
+        const { rows: updatedLeads } = await client.query<{ id: string }>(
+          `UPDATE leads
+              SET display_email = $3,
+                  name = $4,
+                  last_seen_at = now()
+            WHERE owner_id = $1 AND normalized_email = $2
+            RETURNING id`,
+          [owner.user_id, email.normalized, email.display, name],
+        );
+        leadId = updatedLeads[0].id;
+      }
       const { rows: bookings } = await client.query<{ id: string }>(
         `INSERT INTO bookings
            (owner_id, meeting_type_id, lead_id, visitor_name, visitor_email, visitor_timezone,
@@ -189,13 +219,39 @@ export class BookingsService {
           hashAccessToken(accessToken),
         ],
       );
+      const bookingId = bookings[0].id;
       // MZ-021: booking_created is server-owned analytics, linked to the
       // owner card, lead and booking in the same transaction.
       await client.query(
         `INSERT INTO activity_events (owner_id, card_id, lead_id, booking_id, event_type)
          VALUES ($1, $2, $3, $4, 'booking_created')`,
-        [owner.user_id, owner.card_id, leadId, bookings[0].id],
+        [owner.user_id, owner.card_id, leadId, bookingId],
       );
+      // MZ-026: owner notifications share the booking transaction. The
+      // event_key unique constraint makes a retry idempotent.
+      const when = formatWhen(owner.timezone, new Date(slot.startAt));
+      await client.query(
+        `INSERT INTO notifications (owner_id, type, title, body, event_key)
+         VALUES ($1, 'new_booking', 'New booking', $2, $3)
+         ON CONFLICT (event_key) DO NOTHING`,
+        [
+          owner.user_id,
+          `${name} booked ${type.title} for ${when}.`,
+          `new_booking:${bookingId}`,
+        ],
+      );
+      if (isNewLead) {
+        await client.query(
+          `INSERT INTO notifications (owner_id, type, title, body, event_key)
+           VALUES ($1, 'new_lead', 'New lead', $2, $3)
+           ON CONFLICT (event_key) DO NOTHING`,
+          [
+            owner.user_id,
+            `${name} (${email.display}) is now a lead.`,
+            `new_lead:${leadId}`,
+          ],
+        );
+      }
       await client.query('COMMIT');
     } catch (err) {
       await client.query('ROLLBACK').catch(() => {});

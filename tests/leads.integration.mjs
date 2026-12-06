@@ -242,6 +242,16 @@ async function main() {
   } finally {
     await db
       .query(
+        `DELETE FROM notifications n
+          USING bookings b
+          WHERE b.visitor_email LIKE $1
+            AND (n.event_key = 'new_booking:' || b.id::text
+              OR n.event_key = 'new_lead:' || b.lead_id::text)`,
+        [`${prefix}%`],
+      )
+      .catch(() => {});
+    await db
+      .query(
         'DELETE FROM activity_events WHERE booking_id IN (SELECT id FROM bookings WHERE visitor_email LIKE $1)',
         [`${prefix}%`],
       )

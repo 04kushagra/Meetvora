@@ -850,19 +850,256 @@ function AnalyticsPanel({ timezone }: { timezone: string }) {
   );
 }
 
-function NotificationsPanel() {
+type NotificationType = 'new_booking' | 'booking_cancelled' | 'new_lead';
+
+type OwnerNotification = {
+  id: string;
+  type: NotificationType;
+  title: string;
+  body: string;
+  readAt: string | null;
+  createdAt: string;
+};
+
+type NotificationList = {
+  unreadCount: number;
+  notifications: OwnerNotification[];
+};
+
+const NOTIFICATION_ICONS: Record<NotificationType, 'calendar' | 'calendarX' | 'users'> = {
+  new_booking: 'calendar',
+  booking_cancelled: 'calendarX',
+  new_lead: 'users',
+};
+
+function notificationWhen(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+function NotificationsPanel({
+  timezone,
+  onUnreadChange,
+}: {
+  timezone: string;
+  onUnreadChange: (count: number) => void;
+}) {
+  const [data, setData] = useState<NotificationList | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [marking, setMarking] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setError(null);
+    fetch('/api/v1/me/notifications')
+      .then(async (res) => {
+        const body: { message?: unknown } & Partial<NotificationList> = await res
+          .json()
+          .catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof body.message === 'string' ? body.message : 'Could not load your notifications.',
+          );
+        }
+        return body as NotificationList;
+      })
+      .then((list) => {
+        if (cancelled) return;
+        setData(list);
+        onUnreadChange(list.unreadCount);
+        setStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message || 'Could not load your notifications.');
+        setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey, onUnreadChange]);
+
+  async function markRead(notification: OwnerNotification) {
+    setMarking(notification.id);
+    setActionError(null);
+    try {
+      const res = await fetch(`/api/v1/me/notifications/${notification.id}/read`, {
+        method: 'PATCH',
+      });
+      const body: {
+        message?: unknown;
+        unreadCount?: number;
+        notification?: OwnerNotification;
+      } = await res.json().catch(() => ({}));
+      if (!res.ok || !body.notification || typeof body.unreadCount !== 'number') {
+        throw new Error(
+          typeof body.message === 'string' ? body.message : 'Could not mark the notification read.',
+        );
+      }
+      const read = body.notification;
+      const unreadCount = body.unreadCount;
+      setData((current) =>
+        current
+          ? {
+              unreadCount,
+              notifications: current.notifications.map((item) =>
+                item.id === read.id ? read : item,
+              ),
+            }
+          : current,
+      );
+      onUnreadChange(unreadCount);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : 'Could not mark the notification read.',
+      );
+    } finally {
+      setMarking(null);
+    }
+  }
+
   return (
     <div data-testid="notifications-panel" style={{ display: 'grid', gap: '1rem' }}>
       <div>
         <h2 style={{ fontSize: '1.25rem', color: colors.text }}>Notifications</h2>
         <p style={{ color: colors.muted, fontSize: '0.9rem', marginTop: '0.25rem' }}>
-          Booking alerts and cancellations for your card.
+          Bookings, cancellations and new leads · times shown in {timezone}
         </p>
       </div>
-      <EmptyState
-        icon="bell"
-        message="No notifications yet. New bookings and cancellations will appear here."
-      />
+
+      {status === 'loading' && (
+        <p data-testid="notifications-loading" style={{ color: colors.muted, fontSize: '0.9rem' }}>
+          Loading notifications…
+        </p>
+      )}
+      {status === 'error' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+          <p role="alert" data-testid="notifications-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
+            {error}
+          </p>
+          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+            Retry
+          </Btn>
+        </div>
+      )}
+      {actionError && (
+        <p role="alert" data-testid="notifications-action-error" style={{ color: colors.danger, fontSize: '0.88rem' }}>
+          {actionError}
+        </p>
+      )}
+
+      {status === 'ready' && data && data.notifications.length === 0 && (
+        <div data-testid="notifications-empty">
+          <EmptyState
+            icon="bell"
+            message="No notifications yet. New bookings, cancellations and leads will appear here."
+          />
+        </div>
+      )}
+      {status === 'ready' && data && data.notifications.length > 0 && (
+        <Panel style={{ display: 'grid', gap: '0.65rem' }}>
+          {data.notifications.map((notification) => {
+            const unread = notification.readAt === null;
+            return (
+              <div
+                key={notification.id}
+                data-testid="notification-row"
+                data-id={notification.id}
+                data-type={notification.type}
+                data-read={unread ? 'false' : 'true'}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '2.2rem minmax(0, 1fr) auto',
+                  gap: '0.8rem',
+                  alignItems: 'start',
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: radii.lg,
+                  padding: '0.75rem 0.9rem',
+                  background: unread ? colors.primarySoft : colors.surface,
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    width: '2.2rem',
+                    height: '2.2rem',
+                    borderRadius: radii.md,
+                    background: unread ? colors.surface : colors.tabBar,
+                    color: unread ? colors.primary : colors.muted,
+                  }}
+                >
+                  <Icon name={NOTIFICATION_ICONS[notification.type]} size={18} />
+                </span>
+                <div style={{ minWidth: 0, display: 'grid', gap: '0.2rem' }}>
+                  <p
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.45rem',
+                      color: colors.text,
+                      fontWeight: 700,
+                      fontSize: '0.94rem',
+                    }}
+                  >
+                    {notification.title}
+                    {unread && (
+                      <span
+                        data-testid="notification-unread-dot"
+                        aria-label="Unread"
+                        style={{
+                          width: '0.5rem',
+                          height: '0.5rem',
+                          borderRadius: radii.pill,
+                          background: colors.primary,
+                          display: 'inline-block',
+                        }}
+                      />
+                    )}
+                  </p>
+                  <p style={{ color: colors.muted, fontSize: '0.86rem' }}>{notification.body}</p>
+                  <p style={{ color: colors.faint, fontSize: '0.78rem' }}>
+                    {notificationWhen(notification.createdAt, timezone)}
+                  </p>
+                </div>
+                <div>
+                  {unread ? (
+                    <Btn
+                      variant="outline"
+                      size="sm"
+                      data-testid="notification-mark-read"
+                      disabled={marking === notification.id}
+                      onClick={() => void markRead(notification)}
+                    >
+                      {marking === notification.id ? 'Marking…' : 'Mark read'}
+                    </Btn>
+                  ) : (
+                    <span
+                      data-testid="notification-read-label"
+                      style={{ color: colors.faint, fontSize: '0.78rem', fontWeight: 600 }}
+                    >
+                      Read
+                    </span>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </Panel>
+      )}
     </div>
   );
 }
@@ -1189,6 +1426,24 @@ export default function Dashboard() {
   const { user, logout } = useAuth();
   const [tab, setTab] = useState<TabKey>('overview');
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'error'>('idle');
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch('/api/v1/me/notifications')
+      .then(async (res) => (res.ok ? ((await res.json()) as { unreadCount?: number }) : null))
+      .then((body) => {
+        if (!cancelled && body && typeof body.unreadCount === 'number') {
+          setUnreadCount(body.unreadCount);
+        }
+      })
+      .catch(() => {
+        /* the bell stays at zero until the feed can be reached */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const canonical = user ? cardUrl(user.handle) : '';
 
@@ -1241,7 +1496,7 @@ export default function Dashboard() {
       case 'analytics':
         return <AnalyticsPanel timezone={timezone} />;
       case 'notifications':
-        return <NotificationsPanel />;
+        return <NotificationsPanel timezone={timezone} onUnreadChange={setUnreadCount} />;
       case 'emails':
         return <EmailsPanel />;
     }
@@ -1323,20 +1578,45 @@ export default function Dashboard() {
           <button
             type="button"
             data-testid="notifications-bell"
-            aria-label="Notifications (none yet)"
-            disabled
-            title="Notifications arrive with the email/alerts build"
+            aria-label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
+            title="Open notifications"
+            onClick={() => setTab('notifications')}
             style={{
               border: 'none',
               background: 'transparent',
-              color: colors.faint,
+              color: colors.muted,
               padding: '0.35rem',
-              cursor: 'not-allowed',
+              cursor: 'pointer',
               display: 'inline-flex',
               position: 'relative',
             }}
           >
             <Icon name="bell" size={19} />
+            {unreadCount > 0 && (
+              <span
+                data-testid="notifications-badge"
+                style={{
+                  position: 'absolute',
+                  top: '-2px',
+                  right: '-4px',
+                  minWidth: '1.05rem',
+                  height: '1.05rem',
+                  padding: '0 0.25rem',
+                  borderRadius: radii.pill,
+                  background: colors.primary,
+                  color: colors.onPrimary,
+                  border: `2px solid ${colors.surface}`,
+                  fontSize: '0.65rem',
+                  fontWeight: 800,
+                  lineHeight: 1,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
           </button>
           <button
             type="button"

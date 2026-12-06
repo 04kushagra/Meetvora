@@ -212,9 +212,15 @@ async function main() {
         .query('DELETE FROM email_logs WHERE booking_id = $1', [bookingId])
         .catch(() => {});
       await db
-        .query('DELETE FROM notifications WHERE event_key LIKE $1', [
-          `booking_cancelled:${bookingId}`,
-        ])
+        .query(
+          `DELETE FROM notifications n
+            USING bookings b
+            WHERE (b.id = $1::uuid OR b.public_reference = $2 OR b.visitor_email LIKE $3)
+              AND (n.event_key = 'booking_cancelled:' || b.id::text
+                OR n.event_key = 'new_booking:' || b.id::text
+                OR n.event_key = 'new_lead:' || b.lead_id::text)`,
+          [bookingId, reference, `${prefix}%`],
+        )
         .catch(() => {});
       await db
         .query('DELETE FROM activity_events WHERE booking_id = $1', [bookingId])

@@ -251,6 +251,16 @@ async function main() {
     const again = await getIcs(reference, token).then((r) => r.text());
     check('repeat download is stable', again === body);
   } finally {
+    await db
+      .query(
+        `DELETE FROM notifications n
+          USING bookings b
+          WHERE (b.public_reference = $1 OR b.visitor_email = $2)
+            AND (n.event_key = 'new_booking:' || b.id::text
+              OR n.event_key = 'new_lead:' || b.lead_id::text)`,
+        [reference, visitorEmail],
+      )
+      .catch(() => {});
     if (reference) {
       await db
         .query('DELETE FROM activity_events WHERE booking_id IN (SELECT id FROM bookings WHERE public_reference = $1)', [
