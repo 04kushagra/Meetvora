@@ -42,7 +42,9 @@
     "test:calendar": "npm run build -w @meetvora/api && node tests/calendar.integration.mjs",
     "test:cancellation": "npm run build -w @meetvora/api && node tests/cancellation.integration.mjs",
     "test:cancellation:ui": "node tests/cancellation.ui.e2e.mjs",
-    "test:leads": "npm run build -w @meetvora/api && node tests/leads.integration.mjs"
+    "test:leads": "npm run build -w @meetvora/api && node tests/leads.integration.mjs",
+    "test:leads:view": "npm run build -w @meetvora/api && node tests/leads-view.integration.mjs",
+    "test:leads:ui": "node tests/leads-view.ui.e2e.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",

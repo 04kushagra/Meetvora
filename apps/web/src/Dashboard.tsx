@@ -1,6 +1,6 @@
-import { useCallback, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { colors, radii, shadow } from './theme';
-import { Btn, EmptyState, Icon, Panel, SectionTitle } from './ui';
+import { Avatar, Btn, EmptyState, Icon, Panel, SectionTitle } from './ui';
 import { cardUrl } from './router';
 import { copyText } from './clipboard';
 import AvailabilityEditor from './AvailabilityEditor';
@@ -95,9 +95,84 @@ function BookingsPanel() {
   );
 }
 
-function LeadsPanel() {
+type Lead = {
+  id: string;
+  name: string | null;
+  email: string;
+  source: string;
+  firstSeenAt: string;
+  lastSeenAt: string;
+};
+
+function leadDate(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+  }).format(new Date(iso));
+}
+
+function leadDateTime(iso: string, timezone: string): string {
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(iso));
+}
+
+function LeadsPanel({ timezone }: { timezone: string }) {
+  const [leads, setLeads] = useState<Lead[]>([]);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setError(null);
+    fetch('/api/v1/me/leads')
+      .then(async (res) => {
+        const data: { leads?: Lead[]; message?: unknown } = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof data.message === 'string' ? data.message : 'Could not load leads.',
+          );
+        }
+        return data.leads ?? [];
+      })
+      .then((list) => {
+        if (cancelled) return;
+        setLeads(list);
+        setStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setLeads([]);
+        setError(err.message || 'Could not load leads.');
+        setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const needle = query.trim().toLowerCase();
+  const filtered = needle
+    ? leads.filter(
+        (lead) =>
+          (lead.name ?? '').toLowerCase().includes(needle) ||
+          lead.email.toLowerCase().includes(needle) ||
+          lead.source.toLowerCase().includes(needle),
+      )
+    : leads;
+
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div data-testid="leads-panel" style={{ display: 'grid', gap: '1rem' }}>
       <div
         style={{
           display: 'flex',
@@ -122,7 +197,10 @@ function LeadsPanel() {
           </span>
           <input
             aria-label="Search leads"
-            placeholder="Search name, email, note…"
+            data-testid="leads-search"
+            placeholder="Search name, email, source…"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
             style={{
               width: '100%',
               padding: '0.55rem 0.7rem 0.55rem 2.2rem',
@@ -132,12 +210,131 @@ function LeadsPanel() {
             }}
           />
         </div>
-        <span style={{ color: colors.muted, fontSize: '0.9rem' }}>0 of 0 leads</span>
+        <span data-testid="leads-count" style={{ color: colors.muted, fontSize: '0.9rem' }}>
+          {filtered.length} of {leads.length} leads
+        </span>
       </div>
-      <EmptyState
-        icon="users"
-        message="No leads yet. Every visitor who books or connects from your card shows up here."
-      />
+
+      {status === 'loading' && (
+        <p data-testid="leads-loading" style={{ color: colors.muted, fontSize: '0.92rem' }}>
+          Loading leads…
+        </p>
+      )}
+      {status === 'error' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+          <p role="alert" data-testid="leads-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
+            {error}
+          </p>
+          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+            Retry
+          </Btn>
+        </div>
+      )}
+      {status === 'ready' && leads.length === 0 && (
+        <div data-testid="leads-empty">
+          <EmptyState
+            icon="users"
+            message="No leads yet. Every visitor who books or connects from your card shows up here."
+          />
+        </div>
+      )}
+      {status === 'ready' && leads.length > 0 && filtered.length === 0 && (
+        <div data-testid="leads-empty">
+          <EmptyState icon="users" message="No leads match your search." />
+        </div>
+      )}
+      {status === 'ready' && filtered.length > 0 && (
+        <div data-testid="leads-list" style={{ display: 'grid', gap: '0.55rem' }}>
+          <div
+            className="hide-mobile"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'minmax(0, 2.2fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.3fr)',
+              gap: '1rem',
+              padding: '0 1.1rem',
+              color: colors.muted,
+              fontSize: '0.76rem',
+              fontWeight: 700,
+              letterSpacing: '0.04em',
+              textTransform: 'uppercase',
+            }}
+          >
+            <span>Contact</span>
+            <span>Source</span>
+            <span>First seen</span>
+            <span>Last seen</span>
+          </div>
+          {filtered.map((lead) => (
+            <div
+              key={lead.id}
+              data-testid="lead-row"
+              data-email={lead.email}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 2.2fr) minmax(0, 0.7fr) minmax(0, 1fr) minmax(0, 1.3fr)',
+                gap: '1rem',
+                alignItems: 'center',
+                background: colors.surface,
+                border: `1px solid ${colors.border}`,
+                borderRadius: radii.lg,
+                padding: '0.8rem 1.1rem',
+                boxShadow: shadow.card,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', minWidth: 0 }}>
+                <Avatar name={lead.name ?? lead.email} size={38} />
+                <div style={{ minWidth: 0 }}>
+                  <p
+                    data-testid="lead-name"
+                    style={{
+                      color: colors.text,
+                      fontSize: '0.92rem',
+                      fontWeight: 700,
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {lead.name ?? 'Unnamed contact'}
+                  </p>
+                  <p
+                    data-testid="lead-email"
+                    style={{
+                      color: colors.muted,
+                      fontSize: '0.83rem',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap',
+                    }}
+                  >
+                    {lead.email}
+                  </p>
+                </div>
+              </div>
+              <span
+                data-testid="lead-source"
+                style={{
+                  justifySelf: 'start',
+                  background: colors.primarySoft,
+                  color: colors.primary,
+                  borderRadius: radii.pill,
+                  padding: '0.22rem 0.6rem',
+                  fontSize: '0.78rem',
+                  fontWeight: 700,
+                }}
+              >
+                {lead.source === 'booking' ? 'Booking' : lead.source}
+              </span>
+              <span data-testid="lead-first-seen" style={{ color: colors.muted, fontSize: '0.85rem' }}>
+                {leadDate(lead.firstSeenAt, timezone)}
+              </span>
+              <span data-testid="lead-last-seen" style={{ color: colors.muted, fontSize: '0.85rem' }}>
+                {leadDateTime(lead.lastSeenAt, timezone)}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -312,7 +509,7 @@ export default function Dashboard() {
       case 'bookings':
         return <BookingsPanel />;
       case 'leads':
-        return <LeadsPanel />;
+        return <LeadsPanel timezone={timezone} />;
       case 'analytics':
         return <AnalyticsPanel timezone={timezone} />;
       case 'emails':
