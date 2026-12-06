@@ -296,6 +296,12 @@ async function main() {
       .catch(() => {});
     await db
       .query(
+        'DELETE FROM email_logs WHERE booking_id IN (SELECT id FROM bookings WHERE visitor_email LIKE $1)',
+        [`${prefix}%`],
+      )
+      .catch(() => {});
+    await db
+      .query(
         'DELETE FROM activity_events WHERE booking_id IN (SELECT id FROM bookings WHERE visitor_email LIKE $1)',
         [`${prefix}%`],
       )

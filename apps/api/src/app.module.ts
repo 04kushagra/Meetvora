@@ -5,6 +5,7 @@ import { AuthModule } from './auth/auth.module';
 import { AvailabilityModule } from './availability/availability.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { CardModule } from './card/card.module';
+import { EmailsModule } from './emails/emails.module';
 import { LeadsModule } from './leads/leads.module';
 import { MeetingTypesModule } from './meeting-types/meeting-types.module';
 import { NotificationsModule } from './notifications/notifications.module';
@@ -27,6 +28,7 @@ const testControllers =
     AnalyticsModule,
     OverviewModule,
     NotificationsModule,
+    EmailsModule,
     SlotsModule,
     BookingsModule,
   ],

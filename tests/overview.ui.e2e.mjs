@@ -237,6 +237,14 @@ async function main() {
       (await page.getByTestId('tab-emails').getAttribute('aria-selected')) === 'true' &&
         (await page.getByTestId('panel-emails').isVisible()),
     );
+    check(
+      'emails panel is clearly simulated and honest when empty',
+      (await page.getByTestId('emails-simulated-banner').innerText()).includes(
+        'Simulated — not delivered',
+      ) &&
+        (await waitFor(async () => await page.getByTestId('emails-empty').isVisible())),
+      await page.getByTestId('emails-panel').innerText(),
+    );
     await page.keyboard.press('Home');
     check(
       'Home returns to the first tab',

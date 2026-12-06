@@ -301,6 +301,16 @@ async function main() {
       .catch(() => {});
     await db
       .query(
+        `DELETE FROM email_logs
+          WHERE booking_id IN (
+            SELECT id FROM bookings
+             WHERE visitor_email LIKE $1 OR public_reference = ANY($2::text[])
+          )`,
+        [`${prefix}%`, references],
+      )
+      .catch(() => {});
+    await db
+      .query(
         `DELETE FROM activity_events
           WHERE booking_id IN (
             SELECT id FROM bookings

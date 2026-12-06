@@ -21,7 +21,13 @@ export type CreatedBooking = {
   meetingType: { id: string; title: string };
 };
 
-type OwnerRow = { card_id: string; user_id: string; timezone: string };
+type OwnerRow = {
+  card_id: string;
+  user_id: string;
+  timezone: string;
+  owner_email: string;
+  owner_display_name: string;
+};
 type TypeRow = { id: string; title: string; duration_minutes: number };
 type ParsedEmail = { display: string; normalized: string };
 
@@ -141,7 +147,8 @@ export class BookingsService {
     const startAt = parseStartAt(body.startAt);
 
     const { rows: owners } = await getPool().query<OwnerRow>(
-      `SELECT c.id AS card_id, c.user_id, u.timezone
+      `SELECT c.id AS card_id, c.user_id, u.timezone,
+              u.email AS owner_email, u.display_name AS owner_display_name
          FROM cards c JOIN users u ON u.id = c.user_id
         WHERE u.handle = $1 AND c.is_published`,
       [handle],
@@ -230,6 +237,7 @@ export class BookingsService {
       // MZ-026: owner notifications share the booking transaction. The
       // event_key unique constraint makes a retry idempotent.
       const when = formatWhen(owner.timezone, new Date(slot.startAt));
+      const visitorWhen = formatWhen(timezone, new Date(slot.startAt));
       await client.query(
         `INSERT INTO notifications (owner_id, type, title, body, event_key)
          VALUES ($1, 'new_booking', 'New booking', $2, $3)
@@ -249,6 +257,39 @@ export class BookingsService {
             owner.user_id,
             `${name} (${email.display}) is now a lead.`,
             `new_lead:${leadId}`,
+          ],
+        );
+      }
+      // MZ-027: durable simulated email records only — no SMTP/network send.
+      // The visitor confirmation is always recorded; the owner lead alert is
+      // recorded only when this is the first booking for the email.
+      await client.query(
+        `INSERT INTO email_logs
+           (owner_id, booking_id, recipient_email, template_key, subject, body_text, event_key)
+         VALUES ($1, $2, $3, 'booking_confirmation', $4, $5, $6)
+         ON CONFLICT (event_key) DO NOTHING`,
+        [
+          owner.user_id,
+          bookingId,
+          email.display,
+          `Booking confirmed: ${type.title}`,
+          `Hi ${name},\n\nYour booking ${reference} for ${type.title} is confirmed for ${visitorWhen}.\n\n— Meetvora`,
+          `booking_confirmed:${bookingId}:visitor`,
+        ],
+      );
+      if (isNewLead) {
+        await client.query(
+          `INSERT INTO email_logs
+             (owner_id, booking_id, recipient_email, template_key, subject, body_text, event_key)
+           VALUES ($1, $2, $3, 'new_lead', $4, $5, $6)
+           ON CONFLICT (event_key) DO NOTHING`,
+          [
+            owner.user_id,
+            bookingId,
+            owner.owner_email,
+            `New lead: ${name}`,
+            `Hi ${owner.owner_display_name},\n\n${name} (${email.display}) is now a lead after booking ${type.title} for ${when}.\n\n— Meetvora`,
+            `new_lead:${leadId}:owner`,
           ],
         );
       }

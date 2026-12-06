@@ -261,6 +261,15 @@ async function main() {
         [reference, visitorEmail],
       )
       .catch(() => {});
+    await db
+      .query(
+        `DELETE FROM email_logs
+          WHERE booking_id IN (
+            SELECT id FROM bookings WHERE public_reference = $1 OR visitor_email = $2
+          )`,
+        [reference, visitorEmail],
+      )
+      .catch(() => {});
     if (reference) {
       await db
         .query('DELETE FROM activity_events WHERE booking_id IN (SELECT id FROM bookings WHERE public_reference = $1)', [

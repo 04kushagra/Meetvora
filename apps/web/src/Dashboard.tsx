@@ -1368,54 +1368,222 @@ function OverviewPanel({
   );
 }
 
-function EmailsPanel() {
+type SimulatedEmail = {
+  id: string;
+  recipientEmail: string;
+  subject: string;
+  templateKey: string;
+  bodyText: string;
+  deliveryMode: 'simulated';
+  status: 'simulated';
+  bookingReference: string | null;
+  createdAt: string;
+};
+
+const EMAIL_TEMPLATE_LABELS: Record<string, string> = {
+  booking_confirmation: 'Booking confirmation',
+  booking_cancelled: 'Booking cancellation',
+  new_lead: 'New lead alert',
+};
+
+function EmailsPanel({ timezone }: { timezone: string }) {
+  const [emails, setEmails] = useState<SimulatedEmail[] | null>(null);
+  const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
+  const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    setStatus('loading');
+    setError(null);
+    fetch('/api/v1/me/emails')
+      .then(async (res) => {
+        const body: { message?: unknown; emails?: SimulatedEmail[] } = await res
+          .json()
+          .catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(
+            typeof body.message === 'string' ? body.message : 'Could not load your emails.',
+          );
+        }
+        return body.emails ?? [];
+      })
+      .then((list) => {
+        if (cancelled) return;
+        setEmails(list);
+        setStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (cancelled) return;
+        setError(err.message || 'Could not load your emails.');
+        setStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
   return (
-    <div style={{ display: 'grid', gap: '1rem' }}>
+    <div data-testid="emails-panel" style={{ display: 'grid', gap: '1rem' }}>
+      <div>
+        <h2 style={{ fontSize: '1.25rem', color: colors.text }}>Emails</h2>
+        <p style={{ color: colors.muted, fontSize: '0.9rem', marginTop: '0.25rem' }}>
+          Simulated records of booking confirmations, cancellations and lead alerts · times shown
+          in {timezone}
+        </p>
+      </div>
+
       <div
+        data-testid="emails-simulated-banner"
         style={{
           display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
-          gap: '1rem',
+          alignItems: 'center',
+          gap: '0.6rem',
           flexWrap: 'wrap',
+          background: colors.primarySoft,
+          border: `1px solid ${colors.border}`,
+          borderRadius: radii.md,
+          padding: '0.6rem 0.8rem',
+          color: colors.text,
+          fontSize: '0.88rem',
         }}
       >
-        <div>
-          <h2 style={{ fontSize: '1.25rem', color: colors.text }}>Emails sent</h2>
-          <p style={{ color: colors.muted, fontSize: '0.9rem', marginTop: '0.25rem' }}>
-            Every email Meetvora sent on your behalf — confirmations, alerts, cancellations.
+        <span style={{ color: colors.primary, display: 'inline-flex' }}>
+          <Icon name="mail" size={17} />
+        </span>
+        <strong>Simulated — not delivered</strong>
+        <span style={{ color: colors.muted }}>
+          Demo records only. No SMTP provider is connected.
+        </span>
+      </div>
+
+      {status === 'loading' && (
+        <p data-testid="emails-loading" style={{ color: colors.muted, fontSize: '0.9rem' }}>
+          Loading email records…
+        </p>
+      )}
+      {status === 'error' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+          <p role="alert" data-testid="emails-error" style={{ color: colors.danger, fontSize: '0.92rem' }}>
+            {error}
           </p>
+          <Btn variant="outline" size="sm" onClick={() => setReloadKey((key) => key + 1)}>
+            Retry
+          </Btn>
         </div>
-        <div style={{ position: 'relative', flex: '1 1 14rem', maxWidth: '18rem' }}>
-          <span
-            style={{
-              position: 'absolute',
-              left: '0.7rem',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: colors.faint,
-              display: 'inline-flex',
-            }}
-          >
-            <Icon name="search" size={16} />
-          </span>
-          <input
-            aria-label="Search emails"
-            placeholder="Search emails"
-            style={{
-              width: '100%',
-              padding: '0.55rem 0.7rem 0.55rem 2.2rem',
-              border: `1px solid ${colors.borderStrong}`,
-              borderRadius: radii.md,
-              background: colors.surface,
-            }}
+      )}
+
+      {status === 'ready' && emails && emails.length === 0 && (
+        <div data-testid="emails-empty">
+          <EmptyState
+            icon="mail"
+            message="No simulated emails yet. Booking confirmations, cancellations and new-lead alerts will appear here."
           />
         </div>
-      </div>
-      <EmptyState
-        icon="mail"
-        message="No emails yet. Share your card — confirmations and alerts will show up here."
-      />
+      )}
+      {status === 'ready' && emails && emails.length > 0 && (
+        <Panel style={{ display: 'grid', gap: '0.65rem' }}>
+          {emails.map((email) => (
+            <div
+              key={email.id}
+              data-testid="email-row"
+              data-id={email.id}
+              data-template={email.templateKey}
+              style={{
+                display: 'grid',
+                gridTemplateColumns: '2.2rem minmax(0, 1fr)',
+                gap: '0.8rem',
+                alignItems: 'start',
+                border: `1px solid ${colors.border}`,
+                borderRadius: radii.lg,
+                padding: '0.75rem 0.9rem',
+              }}
+            >
+              <span
+                aria-hidden="true"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  width: '2.2rem',
+                  height: '2.2rem',
+                  borderRadius: radii.md,
+                  background: colors.tabBar,
+                  color: colors.primary,
+                }}
+              >
+                <Icon name="mail" size={18} />
+              </span>
+              <div style={{ minWidth: 0, display: 'grid', gap: '0.2rem' }}>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '0.6rem',
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <p
+                    data-testid="email-subject"
+                    style={{ color: colors.text, fontWeight: 700, fontSize: '0.94rem' }}
+                  >
+                    {email.subject}
+                  </p>
+                  <span
+                    data-testid="email-simulated-badge"
+                    style={{
+                      border: `1px solid ${colors.primary}`,
+                      color: colors.primary,
+                      borderRadius: radii.pill,
+                      padding: '0.1rem 0.55rem',
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                    }}
+                  >
+                    Simulated — not delivered
+                  </span>
+                </div>
+                <p data-testid="email-recipient" style={{ color: colors.muted, fontSize: '0.85rem' }}>
+                  To: {email.recipientEmail}
+                </p>
+                <p data-testid="email-meta" style={{ color: colors.faint, fontSize: '0.78rem' }}>
+                  <span data-testid="email-template">
+                    {EMAIL_TEMPLATE_LABELS[email.templateKey] ?? email.templateKey}
+                  </span>
+                  {email.bookingReference ? ` · ${email.bookingReference}` : ''} ·{' '}
+                  <span data-testid="email-created-at">
+                    {bookingWhen(email.createdAt, timezone)}
+                  </span>
+                </p>
+                <details style={{ marginTop: '0.2rem' }}>
+                  <summary
+                    style={{
+                      color: colors.muted,
+                      fontSize: '0.8rem',
+                      cursor: 'pointer',
+                      width: 'fit-content',
+                    }}
+                  >
+                    Preview body
+                  </summary>
+                  <p
+                    data-testid="email-body"
+                    style={{
+                      color: colors.muted,
+                      fontSize: '0.82rem',
+                      whiteSpace: 'pre-wrap',
+                      marginTop: '0.4rem',
+                    }}
+                  >
+                    {email.bodyText}
+                  </p>
+                </details>
+              </div>
+            </div>
+          ))}
+        </Panel>
+      )}
     </div>
   );
 }
@@ -1498,7 +1666,7 @@ export default function Dashboard() {
       case 'notifications':
         return <NotificationsPanel timezone={timezone} onUnreadChange={setUnreadCount} />;
       case 'emails':
-        return <EmailsPanel />;
+        return <EmailsPanel timezone={timezone} />;
     }
   }
 
