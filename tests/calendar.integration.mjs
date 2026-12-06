@@ -255,6 +255,7 @@ async function main() {
       await db.query('DELETE FROM bookings WHERE public_reference = $1', [reference]).catch(() => {});
     }
     await db.query('DELETE FROM bookings WHERE visitor_email = $1', [visitorEmail]).catch(() => {});
+    await db.query('DELETE FROM leads WHERE normalized_email = $1', [visitorEmail]).catch(() => {});
     await db.end().catch(() => {});
     if (api) api.kill();
   }

@@ -290,6 +290,7 @@ async function main() {
     check('cancelled rows may overlap without violating the rule', !cancelledError, String(cancelledError));
   } finally {
     await db.query('DELETE FROM bookings WHERE visitor_email LIKE $1', [`${prefix}%`]).catch(() => {});
+    await db.query('DELETE FROM leads WHERE normalized_email LIKE $1', [`${prefix}%`]).catch(() => {});
     if (references.length) {
       await db.query('DELETE FROM bookings WHERE public_reference = ANY($1::text[])', [references]).catch(() => {});
     }

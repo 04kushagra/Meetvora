@@ -419,6 +419,7 @@ async function main() {
         .catch(() => {});
       await db.query('DELETE FROM bookings WHERE id = ANY($1::uuid[])', [ids]).catch(() => {});
     }
+    await db.query('DELETE FROM leads WHERE normalized_email LIKE $1', [`${prefix}%`]).catch(() => {});
     await db.end().catch(() => {});
     if (api) api.kill();
   }

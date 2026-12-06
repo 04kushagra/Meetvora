@@ -23,6 +23,7 @@ export type CreatedBooking = {
 
 type OwnerRow = { user_id: string; timezone: string };
 type TypeRow = { id: string; title: string; duration_minutes: number };
+type ParsedEmail = { display: string; normalized: string };
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const UTC_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
@@ -52,13 +53,14 @@ function parseStartAt(value: unknown): Date {
   return date;
 }
 
-function parseEmail(value: unknown): string {
+function parseEmail(value: unknown): ParsedEmail {
   if (typeof value !== 'string') throw new BadRequestException('email is required');
-  const email = value.trim().toLowerCase();
-  if (email.length === 0 || email.length > MAX_EMAIL || !EMAIL_RE.test(email)) {
+  const display = value.trim();
+  const normalized = display.toLowerCase();
+  if (normalized.length === 0 || normalized.length > MAX_EMAIL || !EMAIL_RE.test(normalized)) {
     throw new BadRequestException('email must be a valid address');
   }
-  return email;
+  return { display, normalized };
 }
 
 function parseName(value: unknown): string {
@@ -154,16 +156,30 @@ export class BookingsService {
     const client = await getPool().connect();
     try {
       await client.query('BEGIN');
+      // MZ-019: one owner-scoped lead per normalized email; repeat bookings
+      // refresh the display email/name and last-seen timestamp.
+      const { rows: leads } = await client.query<{ id: string }>(
+        `INSERT INTO leads (owner_id, normalized_email, display_email, name, source)
+         VALUES ($1, $2, $3, $4, 'booking')
+         ON CONFLICT (owner_id, normalized_email) DO UPDATE
+           SET display_email = EXCLUDED.display_email,
+               name = EXCLUDED.name,
+               last_seen_at = now()
+         RETURNING id`,
+        [owner.user_id, email.normalized, email.display, name],
+      );
+      const leadId = leads[0].id;
       await client.query(
         `INSERT INTO bookings
-           (owner_id, meeting_type_id, visitor_name, visitor_email, visitor_timezone,
+           (owner_id, meeting_type_id, lead_id, visitor_name, visitor_email, visitor_timezone,
             note, start_at, end_at, status, public_reference, cancel_token_hash)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'confirmed', $9, $10)`,
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'confirmed', $10, $11)`,
         [
           owner.user_id,
           type.id,
+          leadId,
           name,
-          email,
+          email.normalized,
           timezone,
           note,
           slot.startAt,

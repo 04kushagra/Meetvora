@@ -174,6 +174,22 @@ async function main() {
       JSON.stringify(saved[0]),
     );
 
+    const { rows: leadRows } = await db.query(
+      `SELECT l.id, l.normalized_email, l.display_email, l.name, l.source
+         FROM leads l JOIN bookings b ON b.lead_id = l.id
+        WHERE b.public_reference = $1`,
+      [booking.reference],
+    );
+    check(
+      'booking is linked to an owner-scoped lead',
+      leadRows[0] &&
+        leadRows[0].normalized_email === normalized &&
+        leadRows[0].display_email === email.trim() &&
+        leadRows[0].name === 'Ada Lovelace' &&
+        leadRows[0].source === 'booking',
+      JSON.stringify(leadRows[0]),
+    );
+
     const after = await getSlots(owner.handle, base).then((r) => r.json());
     check(
       'booked slot disappears from public availability',
@@ -269,6 +285,7 @@ async function main() {
     check('only the two valid requests created rows', total[0].n === 2, JSON.stringify(total));
   } finally {
     await db.query('DELETE FROM bookings WHERE visitor_email LIKE $1', [`${prefix}%`]).catch(() => {});
+    await db.query('DELETE FROM leads WHERE normalized_email LIKE $1', [`${prefix}%`]).catch(() => {});
     if (restore) {
       await db
         .query(
