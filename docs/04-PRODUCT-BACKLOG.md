@@ -100,10 +100,10 @@
 
 | ID | User story | Priority | Depends on | Status |
 |---|---|---|---|---|
-| [MZ-025](stories/EPIC-10/MZ-025.md) | UI loading/error/empty states | P0 | MZ-023, core feature screens | To do |
-| [MZ-028](stories/EPIC-10/MZ-028.md) | API input validation and secure defaults | P0 | API implementation | To do |
-| [MZ-029](stories/EPIC-10/MZ-029.md) | Automated critical path tests | P0 | MZ-004–027 | To do |
-| [MZ-030](stories/EPIC-10/MZ-030.md) | Demo release checklist and documentation | P0 | MZ-029 | To do |
+| [MZ-025](stories/EPIC-10/MZ-025.md) | UI loading/error/empty states | P0 | MZ-023, core feature screens | Done |
+| [MZ-028](stories/EPIC-10/MZ-028.md) | API input validation and secure defaults | P0 | API implementation | Done |
+| [MZ-029](stories/EPIC-10/MZ-029.md) | Automated critical path tests | P0 | MZ-004–027 | Done |
+| [MZ-030](stories/EPIC-10/MZ-030.md) | Demo release checklist and documentation | P0 | MZ-029 | Done |
 
 ## Feature traceability
 

@@ -1,45 +1,182 @@
 # Meetvora
 
-Meetvora is an all-in-one platform for smart scheduling, digital business cards, and timezone-aware meeting booking (demo MVP).
+Meetvora is a demo MVP for a shareable digital business card and timezone-aware meeting booking. One owner can publish a profile, share links/QR, configure weekly availability and 30/45/60-minute meeting types, receive bookings without overlaps, capture leads, and review analytics, notifications and **simulated** email records.
+
+Everything in the demo is fictitious: Priya is a seeded example owner, there are **no payments**, and **no email is ever delivered** (no SMTP/network provider is configured).
+
+## Stack
+
+- **Web:** React 18 + Vite + TypeScript (`apps/web`)
+- **API:** NestJS modular monolith + PostgreSQL (`apps/api`)
+- **Shared types:** `packages/shared`
+- **Database:** PostgreSQL 14+ with SQL migrations and a demo seed (`database/`)
+- **Tests:** Node integration suites + Playwright browser suites against system Chrome (`tests/`)
 
 ## Structure
 
 ```
-apps/api     NestJS REST API (modular monolith)
-apps/web     React + Vite + TypeScript owner dashboard / public card
-packages/shared   Shared types and constants
-database/    PostgreSQL migrations + demo seed (see `npm run db:migrate`, `npm run db:seed`)
-docs/        PRD, architecture, backlog, epics and user stories
-tests/       Integration tests run against a live API + database
+apps/api          NestJS REST API under /api/v1
+apps/web          Owner dashboard, public card, booking flow
+packages/shared   Shared types/constants
+database/         schema, migrations, reset and seed scripts
+docs/             PRD, architecture, backlog, stories, UAT checklist
+tests/            Unit, integration and browser end-to-end tests
 ```
 
-## Setup
+## Prerequisites
 
-Requires Node.js 20+ and npm.
+- Node.js **20+** and npm
+- PostgreSQL **14+** (local or Docker)
+- Google Chrome (Playwright is configured with `channel: 'chrome'`)
+- `pgcrypto`, `citext` and `btree_gist` extensions (the migration enables them)
+
+Start a disposable local database with Docker if needed:
 
 ```bash
-npm install
-cp .env.example .env   # local values only; never commit .env
+docker run --name meetvora-pg \
+  -e POSTGRES_USER=meetzy \
+  -e POSTGRES_PASSWORD=meetzy \
+  -e POSTGRES_DB=meetzy_dev \
+  -p 5432:5432 -d postgres:16
 ```
+
+Use the same credentials in `DATABASE_URL`. If the container already exists, start it with `docker start meetvora-pg`.
+
+## Setup from scratch
+
+```bash
+# 1. Install workspace dependencies
+npm install
+
+# 2. Create local configuration (never commit .env)
+cp .env.example .env
+# Edit .env: DATABASE_URL, SESSION_SECRET, DEMO_EMAIL and DEMO_PASSWORD
+
+# 3. Create/replace the demo database if you are not reusing the Docker one
+#    (the Docker command above already creates meetzy_dev)
+
+# 4. Apply migrations, then seed Priya + card + links + availability + meeting types
+npm run db:migrate
+npm run db:seed
+
+# 5. Start the two local servers in separate terminals
+npm run dev:api     # http://localhost:4000/api/v1/health
+npm run dev:web     # http://localhost:5173
+```
+
+Open <http://localhost:5173>, sign in with `DEMO_EMAIL` / `DEMO_PASSWORD`, and use the owner's **My Card** tab to copy the public link or open `/cards/priya`.
+
+The seed is idempotent: re-running `npm run db:seed` resets Priya's profile, links, availability and meeting types without deleting bookings/leads. Use `npm run db:reset` to clear **all** demo data and re-seed from scratch.
+
+## Environment variables
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | PostgreSQL connection string used by the API and scripts |
+| `SESSION_SECRET` | Yes | HMAC key for server-side session token hashes; use a long random value |
+| `DEMO_EMAIL` | Seed/tests | Seeded owner email; also used by demo login tests |
+| `DEMO_PASSWORD` | Seed/tests | Seeded owner password; never use a real password |
+| `API_PORT` | No (4000) | API port; the web dev proxy targets 4000 |
+| `SESSION_TTL_HOURS` | No (168) | Session lifetime in hours |
+| `NODE_ENV` | No | `production` adds `Secure` to the session cookie and blocks `db:reset` |
+| `API_URL` | No | Integration test API override (default `http://localhost:4000/api/v1`) |
+| `WEB_URL` | No | Browser test URL override (default `http://localhost:5173`) |
+| `EMAIL_MODE` | No | Informational only: the demo records simulated emails and never sends |
+
+`.env` is gitignored. `.env.example` documents the expected shape with placeholders.
 
 ## Commands
 
 | Command | Purpose |
 |---|---|
-| `npm run dev:api` | Start API on http://localhost:4000/api/v1/health |
-| `npm run dev:web` | Start web on http://localhost:5173 |
-| `npm run lint` | ESLint across the workspace |
+| `npm run dev:api` | API with watch mode on port 4000 |
+| `npm run dev:web` | Vite web app on port 5173 (proxies `/api` to 4000) |
+| `npm run build` | Build shared, API and web workspaces |
+| `npm run lint` | ESLint across the repository |
 | `npm run typecheck` | TypeScript checks for all workspaces |
-| `npm run db:migrate` | Apply pending SQL migrations (requires `DATABASE_URL`) |
-| `npm run db:seed` | Idempotent Priya demo seed (requires `DEMO_EMAIL`/`DEMO_PASSWORD`) |
-| `npm run test:auth` | Login/logout API integration tests (API + database must be running) |
-| `npm run test:authz` | Owner authorization boundary tests (builds API; database running) |
-| `npm run test:card` | Card edit + public card API tests (builds API; database running) |
-| `npm run test:links` | Link add/edit/remove/reorder API tests (builds API; database running) |
-| `npm run test:links:ui` | Link manager browser e2e via Playwright (API + web + database running) |
-| `npm run test:ui` | Login/logout browser e2e via Playwright (API + web + database running) |
-| `npm run smoke` | Hit the API health endpoint (API must be running) |
+| `npm run db:migrate` | Apply pending SQL migrations |
+| `npm run db:seed` | Idempotent Priya demo seed |
+| `npm run db:reset` | **Destructive:** clear all application data, then re-seed Priya |
+| `npm run smoke` | Hit the API health endpoint |
 
-## Status
+## Testing
 
-Foundation (MZ-001–003), demo auth (MZ-004–005) and digital card basics (MZ-006–007) done; card themes (MZ-008) next. See `docs/STORY_TRACKER.md` for story status.
+Integration suites need a migrated/seeded database. Most build the API and spawn a private test server on port **4100**; `test:auth` uses the running dev API on port 4000. Browser suites need the API **and** web dev servers running. All browser suites drive headless system Chrome.
+
+Quick confidence pass with both servers running:
+
+```bash
+npm run smoke
+npm run test:unit            # pure domain rules, no database
+npm run test:auth            # demo login/logout against the dev API
+npm run test:critical:ui     # public link → booking → .ics → owner dashboard
+```
+
+### Unit and critical path
+
+| Command | Coverage |
+|---|---|
+| `npm run test:unit` | Slot boundaries, DST/timezone rollover, email normalization/validation, booking input |
+| `npm run test:critical:ui` | Continuous public-link → booking → `.ics` → owner-dashboard journey plus a 390px mobile booking |
+
+### API integration suites
+
+| Command | Coverage |
+|---|---|
+| `npm run test:auth` / `test:authz` | Demo login/logout and owner authorization boundaries |
+| `npm run test:card` / `test:links` / `test:handle` | Card edits, public card, link ordering, handles |
+| `npm run test:public` / `test:slots` | Public card payloads, timezone-correct slots and boundaries |
+| `npm run test:availability` / `test:meeting-types` | Weekly windows and 30/45/60-minute types |
+| `npm run test:bookings` / `test:bookings:concurrency` | Booking validation, 409 conflicts, concurrent races |
+| `npm run test:calendar` / `test:cancellation` | `.ics` invite and token-protected cancellation |
+| `npm run test:leads` / `test:leads:view` | Normalized-email lead upsert, no anonymous leads, owner list |
+| `npm run test:events` | Public card/save/link events, rate limiting, server-owned booking events |
+| `npm run test:analytics` / `test:overview` | Event totals/funnel and dashboard summary |
+| `npm run test:bookings:list` | Owner booking views (upcoming/past/cancelled) |
+| `npm run test:notifications` / `test:emails` | Owner feed/read state and simulated email records |
+| `npm run test:security` | Input validation, token secrecy, login/booking/cancel rate limits |
+
+### Browser end-to-end suites
+
+| Command | Coverage |
+|---|---|
+| `npm run test:ui` / `test:theme:ui` | Login/logout and all eight card themes, desktop + 390px |
+| `npm run test:public:ui` / `test:handle:ui` / `test:share:ui` | Public card, not-found handles, copy link, QR, Web Share |
+| `npm run test:links:ui` / `test:availability:ui` / `test:meeting-types:ui` | Owner editors |
+| `npm run test:slots:ui` / `test:bookings:ui` / `test:cancellation:ui` | Slot picker, booking/conflict form, cancellation |
+| `npm run test:leads:ui` / `test:events:ui` / `test:analytics:ui` | Leads, event capture, analytics panel |
+| `npm run test:overview:ui` / `test:bookings:list:ui` | Dashboard navigation/overview, booking views, mobile/keyboard |
+| `npm run test:notifications:ui` / `test:emails:ui` | Notification bell/feed and simulated email log |
+| `npm run test:ui-states` | Loading, empty, retryable error and 404-vs-outage states |
+
+The complete 14-point PRD UAT mapping and latest evidence are in [`docs/UAT-CHECKLIST.md`](docs/UAT-CHECKLIST.md). Story-level results are in [`docs/STORY_TRACKER.md`](docs/STORY_TRACKER.md).
+
+## Reset the demo
+
+`npm run db:reset` truncates every application table (users, cards, links, schedules, meeting types, bookings, leads, events, notifications, emails, sessions), keeps the schema/migrations, then re-runs the seed. It refuses to run when `NODE_ENV=production`.
+
+Manual equivalents:
+
+```bash
+npm run db:migrate        # ensure schema is current
+npm run db:reset          # clear data + seed Priya
+npm run db:seed           # only re-seed Priya, keeping other data
+```
+
+## Demo safety and known limitations
+
+- **Fictitious data only:** Priya, `priya@example.test`, `example.test`/`example` URLs and every test fixture are synthetic.
+- **No payments:** payments, subscriptions and billing are explicitly out of scope; no payment SDK or checkout exists.
+- **No real email:** booking, cancellation and new-lead records are written to `email_logs` with simulated status and shown as `Simulated — not delivered`. There is no SMTP/network send path.
+- **Single-owner demo:** there is no team/enterprise RBAC, SSO, MFA or account lifecycle.
+- **Calendar scope:** `.ics` export works, but external Google/Outlook commitments are not read, so this is not full cross-calendar conflict prevention.
+- **Rate limiting:** fixed-window counters are in-process memory, appropriate for one demo API process; they reset on restart and are not shared across instances.
+- **Analytics:** only card views, saves, link clicks, bookings and cancellations are counted; there are no revenue, pipeline or ROI claims.
+- **Recovery:** failed dashboard/public panels require a manual Retry; there is no global offline banner or automatic backoff.
+- **Tests:** browser suites use system Chrome and local dev servers, not a cross-browser/device matrix.
+
+## Documentation
+
+- [PRD](docs/01-PRD.md) · [Architecture](docs/02-SYSTEM-ARCHITECTURE.md) · [Database design](docs/03-DATABASE-DESIGN.md)
+- [Product backlog](docs/04-PRODUCT-BACKLOG.md) · [Story tracker](docs/STORY_TRACKER.md)
+- [UAT checklist](docs/UAT-CHECKLIST.md) · [Epic 10](docs/epics/EPIC-10-Testing-Release.md)

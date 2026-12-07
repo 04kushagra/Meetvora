@@ -277,6 +277,53 @@ async function main() {
         (await db.query('SELECT 1 FROM meeting_types WHERE id = $1', [typeId])).rowCount === 1,
     );
     await ownerPage.close();
+
+    // 6. UAT 14: the same public card and booking form work at mobile width.
+    const mobilePage = await context.newPage();
+    mobilePage.on('pageerror', (err) => console.error(`mobile page error: ${err.message}`));
+    await mobilePage.setViewportSize({ width: 390, height: 844 });
+    await mobilePage.goto(`${WEB}/cards/${ownerHandle}`, { waitUntil: 'networkidle' });
+    await mobilePage.getByTestId('booking-panel').waitFor({ state: 'visible' });
+    const mobileOverflow = await mobilePage.evaluate(
+      () =>
+        globalThis.document.documentElement.scrollWidth -
+        globalThis.document.documentElement.clientWidth,
+    );
+    check(
+      'mobile public card and booking panel fit 390px',
+      mobileOverflow <= 1,
+      `overflow ${mobileOverflow}px`,
+    );
+
+    await mobilePage.getByTestId('booking-date').fill(date);
+    await waitFor(async () => (await mobilePage.getByTestId('booking-slot').count()) > 0);
+    await mobilePage.getByTestId('booking-slot').first().click();
+    await mobilePage.getByTestId('booking-form').waitFor({ state: 'visible' });
+    const mobileFormOverflow = await mobilePage.evaluate(
+      () =>
+        globalThis.document.documentElement.scrollWidth -
+        globalThis.document.documentElement.clientWidth,
+    );
+    check(
+      'mobile booking form is visible and usable without horizontal overflow',
+      mobileFormOverflow <= 1 &&
+        (await mobilePage.getByTestId('booking-name').isVisible()) &&
+        (await mobilePage.getByTestId('booking-email').isVisible()) &&
+        (await mobilePage.getByTestId('booking-submit').isVisible()),
+      `overflow ${mobileFormOverflow}px`,
+    );
+    await mobilePage.getByTestId('booking-name').fill('Mobile Visitor');
+    await mobilePage.getByTestId('booking-email').fill(`mobile-${suffix}@example.test`);
+    await mobilePage.getByTestId('booking-submit').click();
+    await mobilePage.getByTestId('booking-confirm').waitFor({ state: 'visible' });
+    const mobileReference = (await mobilePage.getByTestId('booking-reference').innerText()).trim();
+    check(
+      'mobile booking completes with a confirmation',
+      /^MV-[A-F0-9]{16}$/.test(mobileReference) &&
+        (await mobilePage.getByTestId('booking-confirm').isVisible()),
+      mobileReference,
+    );
+    await mobilePage.close();
   } finally {
     if (ownerId) {
       await db.query('DELETE FROM email_logs WHERE owner_id = $1', [ownerId]).catch(() => {});

@@ -1,6 +1,6 @@
 # EPIC-10 — Quality Assurance & Demo Release
 
-**Status:** To do  
+**Status:** Done
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,10 +16,10 @@ Core end-to-end flow and concurrency tests pass; public and private pages handle
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-025](../stories/EPIC-10/MZ-025.md) | UI loading/error/empty states | P0 | To do |
-| [MZ-028](../stories/EPIC-10/MZ-028.md) | API input validation and secure defaults | P0 | To do |
-| [MZ-029](../stories/EPIC-10/MZ-029.md) | Automated critical path tests | P0 | To do |
-| [MZ-030](../stories/EPIC-10/MZ-030.md) | Demo release checklist and documentation | P0 | To do |
+| [MZ-025](../stories/EPIC-10/MZ-025.md) | UI loading/error/empty states | P0 | Done |
+| [MZ-028](../stories/EPIC-10/MZ-028.md) | API input validation and secure defaults | P0 | Done |
+| [MZ-029](../stories/EPIC-10/MZ-029.md) | Automated critical path tests | P0 | Done |
+| [MZ-030](../stories/EPIC-10/MZ-030.md) | Demo release checklist and documentation | P0 | Done |
 
 ## Acceptance / delivery rules
 

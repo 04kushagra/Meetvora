@@ -60,7 +60,8 @@
     "test:ui-states": "node tests/ui-states.ui.e2e.mjs",
     "test:security": "npm run build -w @meetvora/api && node tests/security.integration.mjs",
     "test:unit": "npm run build -w @meetvora/api && node --test tests/unit/critical-domain.test.mjs",
-    "test:critical:ui": "node tests/critical-path.ui.e2e.mjs"
+    "test:critical:ui": "node tests/critical-path.ui.e2e.mjs",
+    "db:reset": "node database/reset.mjs && npm run db:seed"
   },
   "devDependencies": {
     "@eslint/js": "^9.0.0",
