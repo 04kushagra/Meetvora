@@ -1,5 +1,6 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { getPool } from '../db';
+import { intervalsOverlap, slotStartsInWindow } from './slot-generation';
 import { addDays, isValidTimeZone, timeMinutes, weekdayOf, zonedTimeToUtc } from './timezone';
 
 export type Slot = { startAt: string; endAt: string };
@@ -92,7 +93,7 @@ export class SlotsService {
       for (const rule of rules.filter((r) => r.weekday === weekday)) {
         const windowStart = timeMinutes(rule.start_local.slice(0, 5));
         const windowEnd = timeMinutes(rule.end_local.slice(0, 5));
-        for (let start = windowStart; start + duration <= windowEnd; start += duration) {
+        for (const start of slotStartsInWindow(windowStart, windowEnd, duration)) {
           const localStart = `${String(Math.floor(start / 60)).padStart(2, '0')}:${String(
             start % 60,
           ).padStart(2, '0')}`;
@@ -102,7 +103,18 @@ export class SlotsService {
           if (startAt.getTime() <= now) continue;
           const key = startAt.toISOString();
           if (seen.has(key)) continue;
-          if (bookings.some((b) => b.start_at < endAt && startAt < b.end_at)) continue;
+          if (
+            bookings.some((b) =>
+              intervalsOverlap(
+                startAt.getTime(),
+                endAt.getTime(),
+                b.start_at.getTime(),
+                b.end_at.getTime(),
+              ),
+            )
+          ) {
+            continue;
+          }
           seen.add(key);
           slots.push({ startAt: key, endAt: endAt.toISOString() });
         }
