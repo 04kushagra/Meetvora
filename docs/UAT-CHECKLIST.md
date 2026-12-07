@@ -1,6 +1,6 @@
 # Demo UAT checklist
 
-Manual-review checklist for the Meetvora demo MVP. Every item is backed by an automated suite; the last full regression was run on **2026-12-07** against the MZ-031/MZ-032 delivery tree (based on commit `3f6611d`).
+Manual-review checklist for the Meetvora demo MVP. Every item is backed by an automated suite; the last full regression was run on **2026-12-07** against app commit `45644d4` (MZ-031 booking rules + MZ-032 rescheduling).
 
 **Result: 16 / 16 UAT checks pass (14 MVP + 2 post-MVP scheduling extensions).**
 
