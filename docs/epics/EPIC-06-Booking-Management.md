@@ -1,16 +1,18 @@
 # EPIC-06 — Booking Management & Calendar Exports
 
-**Status:** Done  
-**Priority:** MVP  
+**Status:** Done
+
+**Priority:** MVP + post-MVP extension
+
 **Scope:** Demo MVP, F1–F7 as applicable
 
 ## Goal
 
-Make meeting booking reliable, prevent races, enable secure cancellation, and provide .ics exports.
+Make meeting booking reliable, prevent races, enable secure cancellation and rescheduling, and provide .ics exports.
 
 ## Outcome / definition of success
 
-Parallel overlapping bookings cannot both succeed; a conflicting booking receives HTTP 409.
+Parallel overlapping bookings cannot both succeed; a conflicting booking receives HTTP 409. Visitors can securely move a confirmed booking to another valid slot.
 
 ## User stories
 
@@ -21,6 +23,7 @@ Parallel overlapping bookings cannot both succeed; a conflicting booking receive
 | [MZ-017](../stories/EPIC-06/MZ-017.md) | Provide `.ics` calendar invitation | P0 | Done |
 | [MZ-018](../stories/EPIC-06/MZ-018.md) | Cancel booking securely | P0 | Done |
 | [MZ-024](../stories/EPIC-06/MZ-024.md) | Owner booking list | P0 | Done |
+| [MZ-032](../stories/EPIC-06/MZ-032.md) | Visitor self-service rescheduling | P1 | Done |
 
 ## Acceptance / delivery rules
 
@@ -31,7 +34,7 @@ Parallel overlapping bookings cannot both succeed; a conflicting booking receive
 
 ## Explicitly out of scope
 
-No paid bookings, self-service rescheduling or external calendar write access.
+No paid bookings or external calendar write access.
 
 ## Exit gate
 

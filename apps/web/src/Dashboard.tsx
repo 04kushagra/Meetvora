@@ -4,6 +4,7 @@ import { Avatar, Btn, EmptyState, Icon, Panel, SectionTitle } from './ui';
 import { cardUrl } from './router';
 import { copyText } from './clipboard';
 import AvailabilityEditor from './AvailabilityEditor';
+import BookingRulesEditor from './BookingRulesEditor';
 import MeetingTypesEditor from './MeetingTypesEditor';
 import { useAuth } from './auth';
 import CardEditor from './CardEditor';
@@ -58,7 +59,12 @@ function LogoMark() {
    mirror the reference layouts with honest empty states. */
 
 function AvailabilityPanel() {
-  return <AvailabilityEditor />;
+  return (
+    <div style={{ display: 'grid', gap: '1.1rem' }}>
+      <AvailabilityEditor />
+      <BookingRulesEditor />
+    </div>
+  );
 }
 
 function MeetingTypesPanel() {
@@ -865,7 +871,7 @@ function AnalyticsPanel({ timezone }: { timezone: string }) {
   );
 }
 
-type NotificationType = 'new_booking' | 'booking_cancelled' | 'new_lead';
+type NotificationType = 'new_booking' | 'booking_cancelled' | 'booking_rescheduled' | 'new_lead';
 
 type OwnerNotification = {
   id: string;
@@ -881,9 +887,10 @@ type NotificationList = {
   notifications: OwnerNotification[];
 };
 
-const NOTIFICATION_ICONS: Record<NotificationType, 'calendar' | 'calendarX' | 'users'> = {
+const NOTIFICATION_ICONS: Record<NotificationType, 'calendar' | 'calendarX' | 'refresh' | 'users'> = {
   new_booking: 'calendar',
   booking_cancelled: 'calendarX',
+  booking_rescheduled: 'refresh',
   new_lead: 'users',
 };
 
@@ -1408,6 +1415,7 @@ type SimulatedEmail = {
 const EMAIL_TEMPLATE_LABELS: Record<string, string> = {
   booking_confirmation: 'Booking confirmation',
   booking_cancelled: 'Booking cancellation',
+  booking_rescheduled: 'Booking reschedule',
   new_lead: 'New lead alert',
 };
 

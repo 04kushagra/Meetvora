@@ -11,6 +11,8 @@ type InviteRow = {
   start_at: Date;
   end_at: Date;
   created_at: Date;
+  rescheduled_at: Date | null;
+  reschedule_count: number;
   meeting_title: string;
   owner_name: string;
   owner_email: string;
@@ -66,7 +68,7 @@ function buildInvite(row: InviteRow): string {
     'METHOD:PUBLISH',
     'BEGIN:VEVENT',
     `UID:${row.public_reference}@meetvora.app`,
-    `DTSTAMP:${icsDate(row.created_at)}`,
+    `DTSTAMP:${icsDate(row.rescheduled_at ?? row.created_at)}`,
     `DTSTART:${icsDate(row.start_at)}`,
     `DTEND:${icsDate(row.end_at)}`,
     `SUMMARY:${escapeText(row.meeting_title)}`,
@@ -74,7 +76,7 @@ function buildInvite(row: InviteRow): string {
     `ORGANIZER;CN=${quoteParam(row.owner_name)}:mailto:${row.owner_email}`,
     `ATTENDEE;CN=${quoteParam(row.visitor_name)};RSVP=FALSE:mailto:${row.visitor_email}`,
     'STATUS:CONFIRMED',
-    'SEQUENCE:0',
+    `SEQUENCE:${row.reschedule_count}`,
     'END:VEVENT',
     'END:VCALENDAR',
   ];
@@ -96,6 +98,7 @@ export class BookingCalendarService {
     const { rows } = await getPool().query<InviteRow>(
       `SELECT b.public_reference, b.visitor_name, b.visitor_email, b.visitor_timezone,
               b.note, b.start_at, b.end_at, b.created_at,
+              b.rescheduled_at, b.reschedule_count,
               mt.title AS meeting_title, u.display_name AS owner_name,
               u.email AS owner_email, u.handle AS owner_handle
          FROM bookings b

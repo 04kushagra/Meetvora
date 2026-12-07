@@ -1,6 +1,7 @@
 # Meetzy MVP — Product Backlog
 
-**Version:** 1.2 — all MVP stories delivered (2026-12-07)  
+**Version:** 1.3 — all MVP stories plus MZ-031/MZ-032 post-MVP extensions delivered (2026-12-07)
+
 **Scope:** Demo-only MVP  
 **Source of truth:** Detailed story files under [`docs/stories/`](stories/); this page is the overview.
 
@@ -16,8 +17,8 @@
 | [EPIC-02](epics/EPIC-02-Authentication.md) | User Authentication & Ownership | 2 | Done |
 | [EPIC-03](epics/EPIC-03-Digital-Cards.md) | Digital Business Cards | 4 | Done |
 | [EPIC-04](epics/EPIC-04-Personal-Links.md) | Personal Links & QR Sharing | 2 | Done |
-| [EPIC-05](epics/EPIC-05-Scheduling.md) | Availability & Slot Generation | 3 | Done |
-| [EPIC-06](epics/EPIC-06-Booking-Management.md) | Booking Management & Calendar Exports | 5 | Done |
+| [EPIC-05](epics/EPIC-05-Scheduling.md) | Availability & Slot Generation | 4 | Done |
+| [EPIC-06](epics/EPIC-06-Booking-Management.md) | Booking Management & Calendar Exports | 6 | Done |
 | [EPIC-07](epics/EPIC-07-Lead-Capture.md) | Lead Capture & Management | 2 | Done |
 | [EPIC-08](epics/EPIC-08-Analytics.md) | Engagement Analytics | 2 | Done |
 | [EPIC-09](epics/EPIC-09-Notifications.md) | Notifications & Simulated Emails | 2 | Done |
@@ -64,6 +65,7 @@
 | [MZ-012](stories/EPIC-05/MZ-012.md) | Weekly availability editor | P0 | MZ-004, MZ-002 | Done |
 | [MZ-013](stories/EPIC-05/MZ-013.md) | Meeting types 30/45/60 | P0 | MZ-002, MZ-004 | Done |
 | [MZ-014](stories/EPIC-05/MZ-014.md) | Generate timezone-correct slots | P0 | MZ-012, MZ-013 | Done |
+| [MZ-031](stories/EPIC-05/MZ-031.md) | Configurable booking buffers and limits | P1 | MZ-014, MZ-015 | Done |
 
 ### [EPIC-06 — Booking Management & Calendar Exports](epics/EPIC-06-Booking-Management.md)
 
@@ -74,6 +76,7 @@
 | [MZ-017](stories/EPIC-06/MZ-017.md) | Provide `.ics` calendar invitation | P0 | MZ-015 | Done |
 | [MZ-018](stories/EPIC-06/MZ-018.md) | Cancel booking securely | P0 | MZ-015, MZ-016 | Done |
 | [MZ-024](stories/EPIC-06/MZ-024.md) | Owner booking list | P0 | MZ-015, MZ-005 | Done |
+| [MZ-032](stories/EPIC-06/MZ-032.md) | Visitor self-service rescheduling | P1 | MZ-015, MZ-018 | Done |
 
 ### [EPIC-07 — Lead Capture & Management](epics/EPIC-07-Lead-Capture.md)
 
@@ -111,7 +114,7 @@
 |---|---|
 | F1 Digital card | MZ-006–009 |
 | F2 Unique links & QR | MZ-010–011 |
-| F3 Scheduling | MZ-012–018 (plus booking list MZ-024) |
+| F3 Scheduling | MZ-012–018 (plus booking list MZ-024 and extensions MZ-031–032) |
 | F4 Leads | MZ-019–020 |
 | F5 Analytics | MZ-021–022 |
 | F6 Dashboard | MZ-023–025 plus feature screens |
@@ -121,10 +124,8 @@
 
 ## Later (not part of this MVP)
 
-- **MZ-031** — Configurable buffers between meetings.
-- **MZ-032** — Visitor self-service rescheduling.
 - **MZ-033** — Google/Outlook calendar busy-time sync.
 - **MZ-034** — CRM integration and event badge scanning.
 - **MZ-035** — Team directory and shared branding.
 
-These are proposals, not committed work or completed functionality.
+These are proposals, not committed work or completed functionality. MZ-031 (booking buffers/limits) and MZ-032 (self-service rescheduling) were delivered as post-MVP extensions and are now tracked as Done above.

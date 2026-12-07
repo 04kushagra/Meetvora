@@ -1,7 +1,11 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 import { getPool } from '../db';
 
-export type NotificationType = 'new_booking' | 'booking_cancelled' | 'new_lead';
+export type NotificationType =
+  | 'new_booking'
+  | 'booking_cancelled'
+  | 'booking_rescheduled'
+  | 'new_lead';
 
 export type OwnerNotification = {
   id: string;

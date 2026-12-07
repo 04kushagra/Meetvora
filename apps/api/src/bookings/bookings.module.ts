@@ -7,6 +7,8 @@ import { BookingCancellationController } from './booking-cancellation.controller
 import { BookingCancellationService } from './booking-cancellation.service';
 import { BookingListController } from './booking-list.controller';
 import { BookingListService } from './booking-list.service';
+import { BookingRescheduleController } from './booking-reschedule.controller';
+import { BookingRescheduleService } from './booking-reschedule.service';
 import { BookingsController } from './bookings.controller';
 import { BookingsService } from './bookings.service';
 
@@ -16,12 +18,14 @@ import { BookingsService } from './bookings.service';
     BookingsController,
     BookingCalendarController,
     BookingCancellationController,
+    BookingRescheduleController,
     BookingListController,
   ],
   providers: [
     BookingsService,
     BookingCalendarService,
     BookingCancellationService,
+    BookingRescheduleService,
     BookingListService,
   ],
 })

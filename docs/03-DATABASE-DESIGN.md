@@ -28,16 +28,16 @@ erDiagram
 
 | Table | Essential columns | Rules / purpose |
 |---|---|---|
-| `users` | `id`, `email`, `password_hash`, `display_name`, `handle`, `timezone` | Unique email + case-insensitive unique handle; one owner per demo account |
+| `users` | `id`, `email`, `password_hash`, `display_name`, `handle`, `timezone`, `buffer_before_minutes`, `buffer_after_minutes`, `min_notice_minutes`, `max_horizon_days` | Unique email + case-insensitive unique handle; one owner per demo account; booking rules default to `0` (no buffer/limit) |
 | `sessions` | `id`, `user_id`, `token_hash`, `expires_at`, `revoked_at` | Server-side revocable session; never store plain token |
 | `cards` | `id`, `user_id`, `headline`, `company`, `bio`, `phone`, `website`, `location`, `avatar_url`, `theme_key`, `is_published` | One public card per owner; eight allowed theme keys |
 | `card_links` | `id`, `card_id`, `label`, `url`, `position` | Drag-reorder by integer position; URL allowlist in API validation |
 | `availability_rules` | `id`, `owner_id`, `weekday`, `start_local`, `end_local`, `is_active` | Weekly time windows interpreted in owner's `users.timezone`; weekday 0=Sun |
 | `meeting_types` | `id`, `owner_id`, `title`, `duration_minutes`, `is_active` | Duration ∈ 30,45,60 minutes |
 | `leads` | `id`, `owner_id`, `normalized_email`, `display_email`, `name`, `source`, `first_seen_at`, `last_seen_at` | Unique `(owner_id, normalized_email)`; identifiable contacts only |
-| `bookings` | `id`, `owner_id`, `meeting_type_id`, `lead_id`, `start_at`, `end_at`, `visitor_name`, `visitor_email`, `visitor_timezone`, `status`, `public_reference`, `cancel_token_hash`, `idempotency_key` | UTC intervals; owner-level no-overlap constraint for confirmed bookings |
-| `activity_events` | `id`, `owner_id`, `card_id`, `event_type`, `link_id`, `booking_id`, `lead_id`, `anonymous_session_key`, `created_at` | Append-only engagement analytics; anonymous events allowed |
-| `notifications` | `id`, `owner_id`, `type`, `title`, `body`, `read_at`, `event_key`, `created_at` | Owner bell feed; stable `event_key` helps avoid duplicate notifications |
+| `bookings` | `id`, `owner_id`, `meeting_type_id`, `lead_id`, `start_at`, `end_at`, `visitor_name`, `visitor_email`, `visitor_timezone`, `status`, `public_reference`, `cancel_token_hash`, `idempotency_key`, `reschedule_count`, `rescheduled_at` | UTC intervals; owner-level no-overlap constraint for confirmed bookings; reschedule count drives `.ics` `SEQUENCE` |
+| `activity_events` | `id`, `owner_id`, `card_id`, `event_type`, `link_id`, `booking_id`, `lead_id`, `anonymous_session_key`, `created_at` | Append-only engagement analytics; anonymous events allowed; booking types include `booking_created`, `booking_cancelled`, `booking_rescheduled` |
+| `notifications` | `id`, `owner_id`, `type`, `title`, `body`, `read_at`, `event_key`, `created_at` | Owner bell feed; stable `event_key` helps avoid duplicate notifications; booking types include `booking_rescheduled` |
 | `email_logs` | `id`, `owner_id`, `booking_id`, `recipient_email`, `template_key`, `subject`, `body_text`, `delivery_mode`, `status`, `event_key`, `created_at` | Simulation only: `delivery_mode=simulated`, `status=simulated` |
 
 ### Theme keys (proposed labels)
@@ -65,6 +65,8 @@ WHERE (status = 'confirmed');
 - `start_at < end_at` enforced with a check constraint.
 - `[)` interval semantics allow `10:00–10:30` and `10:30–11:00` to coexist.
 - App also confirms booking is in active availability window and meeting type duration matches.
+- Owner buffers expand existing confirmed bookings outward during slot generation and booking revalidation; buffer violations return **409**.
+- Booking creation and rescheduling take an owner-scoped `pg_advisory_xact_lock` so concurrent requests cannot both pass a buffer check.
 - An exclusion violation (`SQLSTATE 23P01`) is mapped to HTTP **409 Conflict**.
 - One booking remains valid if two requests attempt overlapping intervals at the same time.
 

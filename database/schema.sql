@@ -13,6 +13,10 @@ CREATE TABLE IF NOT EXISTS users (
   display_name TEXT NOT NULL,
   handle CITEXT NOT NULL UNIQUE,
   timezone TEXT NOT NULL DEFAULT 'Asia/Kolkata',
+  buffer_before_minutes SMALLINT NOT NULL DEFAULT 0 CHECK (buffer_before_minutes BETWEEN 0 AND 240),
+  buffer_after_minutes SMALLINT NOT NULL DEFAULT 0 CHECK (buffer_after_minutes BETWEEN 0 AND 240),
+  min_notice_minutes INTEGER NOT NULL DEFAULT 0 CHECK (min_notice_minutes BETWEEN 0 AND 43200),
+  max_horizon_days SMALLINT NOT NULL DEFAULT 0 CHECK (max_horizon_days BETWEEN 0 AND 365),
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   CONSTRAINT handle_format CHECK (handle::text ~ '^[a-zA-Z0-9][a-zA-Z0-9_-]{2,29}$')
@@ -106,6 +110,8 @@ CREATE TABLE IF NOT EXISTS bookings (
   public_reference TEXT NOT NULL UNIQUE,
   cancel_token_hash TEXT UNIQUE,
   idempotency_key TEXT,
+  reschedule_count INTEGER NOT NULL DEFAULT 0 CHECK (reschedule_count >= 0),
+  rescheduled_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   cancelled_at TIMESTAMPTZ,
   CONSTRAINT valid_booking_interval CHECK (start_at < end_at),
@@ -131,7 +137,7 @@ CREATE TABLE IF NOT EXISTS activity_events (
   booking_id UUID REFERENCES bookings(id) ON DELETE SET NULL,
   link_id UUID REFERENCES card_links(id) ON DELETE SET NULL,
   event_type TEXT NOT NULL CHECK (event_type IN
-    ('card_view','card_save','link_click','booking_created','booking_cancelled')),
+    ('card_view','card_save','link_click','booking_created','booking_cancelled','booking_rescheduled')),
   anonymous_session_key TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
@@ -141,7 +147,7 @@ CREATE INDEX IF NOT EXISTS activity_owner_day_idx
 CREATE TABLE IF NOT EXISTS notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   owner_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  type TEXT NOT NULL CHECK (type IN ('new_booking','booking_cancelled','new_lead')),
+  type TEXT NOT NULL CHECK (type IN ('new_booking','booking_cancelled','new_lead','booking_rescheduled')),
   title TEXT NOT NULL,
   body TEXT NOT NULL DEFAULT '',
   event_key TEXT UNIQUE,

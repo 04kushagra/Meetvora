@@ -74,11 +74,11 @@ Do not expose private dashboard data, auth secrets, or internal email logs in pu
 
 1. Visitor requests slots with a date range, meeting type, and IANA visitor timezone.
 2. Server expands host-local weekly windows into concrete UTC intervals for each date, safely handling timezone offsets and daylight-saving boundaries.
-3. Server removes intervals that cannot fit the meeting duration, fall outside configured booking policies, or overlap confirmed Meetzy bookings.
+3. Server removes intervals that cannot fit the meeting duration, fall outside the owner's minimum notice or maximum booking horizon, or conflict with a confirmed Meetzy booking expanded by the owner's before/after buffers.
 4. UI displays resulting UTC instants formatted for visitor timezone. Browser values are **not** the source of truth.
 5. Visitor submits `{meetingTypeId, startAt, visitorName, visitorEmail, visitorTimezone, idempotencyKey}`.
 6. Server validates input, owner/card status, meeting type, timing policy, and availability **again**.
-7. Within a database transaction, server inserts confirmed booking, upserts a lead, and inserts notifications/email-log/events. A PostgreSQL exclusion constraint prevents overlapping confirmed bookings for one host; return **409** for an overlap conflict.
+7. Within a database transaction, server takes an owner-scoped advisory lock, rechecks buffers against confirmed bookings, then inserts the confirmed booking, upserts a lead, and inserts notifications/email-log/events. A PostgreSQL exclusion constraint prevents overlapping confirmed bookings for one host; return **409** for an overlap or buffer conflict.
 8. Return booking confirmation/public reference and a route to download `.ics`.
 
 **Important:** a read-then-write availability check without DB enforcement has a race condition. Use a database constraint or equivalent serializable/locking strategy, map exclusion violation to HTTP 409, and test with concurrent requests.
@@ -90,7 +90,15 @@ Do not expose private dashboard data, auth secrets, or internal email logs in pu
 - Record `booking_cancelled` analytics event and owner notification + simulated email log.
 - A cancelled booking no longer blocks availability. Ensure replay is safe/idempotent.
 
-### 4.4 Lead creation
+### 4.4 Rescheduling flow
+
+- The visitor's existing booking token authorizes both slot lookup and the move; the public reference alone is insufficient.
+- Reject cancelled bookings and starts inside the one-hour cutoff with distinct **409** errors.
+- Revalidate the target slot against current availability, owner buffers/notice/horizon and concurrent bookings under the owner-scoped advisory lock; keep the exclusion constraint as the exact-overlap backstop.
+- Move the existing row in place so the reference, token, duration and visitor timezone stay stable; release the old interval, bump `reschedule_count`/`rescheduled_at`, and return the new interval.
+- Record `booking_rescheduled` analytics, owner notification and simulated visitor email with idempotent keys; the `.ics` uses the new time and a bumped `SEQUENCE`.
+
+### 4.5 Lead creation
 
 - Booking submission supplies visitor contact information → lead upsert by `(owner_id, normalized_email)`.
 - Anonymous card view, link click, and vCard download → event only.
@@ -113,11 +121,15 @@ Prefix: `/api/v1`; owner routes require auth; public endpoints are rate-limited.
 | POST | `/public/events` | Record rate-limited public card_view/card_save/link_click events **only** |
 | GET | `/me/availability` | Fetch weekly rules |
 | PUT | `/me/availability` | Replace/update weekly rules |
+| GET | `/me/booking-rules` | Fetch buffers, minimum notice and booking horizon |
+| PUT | `/me/booking-rules` | Atomically replace booking rules |
 | GET | `/me/meeting-types` | List meeting types |
 | PUT | `/me/meeting-types` | Configure supported durations |
 | GET | `/public/cards/:handle/slots?date=YYYY-MM-DD&typeId=...&timezone=...` | UTC slots and visitor-local display metadata |
 | POST | `/public/cards/:handle/bookings` | Create booking; HTTP 201 or 409 |
 | POST | `/public/bookings/:reference/cancel` | Cancel with secure token |
+| GET | `/public/bookings/:reference/reschedule-slots?token=...&date=...` | Token-protected alternative slots |
+| POST | `/public/bookings/:reference/reschedule` | Move a confirmed booking with the secure token |
 | GET | `/public/bookings/:reference/ics?token=...` | Download invite with authorized access |
 | GET | `/me/bookings` | Owner booking list |
 | GET | `/me/leads` | Owner identified leads |

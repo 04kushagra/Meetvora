@@ -10,6 +10,7 @@ import { randomBytes } from 'crypto';
 import { getPool } from '../db';
 import { FixedWindowRateLimiter, RATE_LIMITED } from '../rate-limit';
 import { SlotsService } from '../slots/slots.service';
+import { bufferedIntervalsOverlap } from '../slots/slot-generation';
 import { dateInZone, isValidTimeZone } from '../slots/timezone';
 import { parseEmail, parseName, parseNote, parseStartAt } from './booking-input';
 import { hashAccessToken, newAccessToken } from './booking-token';
@@ -29,6 +30,8 @@ type OwnerRow = {
   card_id: string;
   user_id: string;
   timezone: string;
+  buffer_before_minutes: number;
+  buffer_after_minutes: number;
   owner_email: string;
   owner_display_name: string;
 };
@@ -126,6 +129,7 @@ export class BookingsService {
 
     const { rows: owners } = await getPool().query<OwnerRow>(
       `SELECT c.id AS card_id, c.user_id, u.timezone,
+              u.buffer_before_minutes, u.buffer_after_minutes,
               u.email AS owner_email, u.display_name AS owner_display_name
          FROM cards c JOIN users u ON u.id = c.user_id
         WHERE u.handle = $1 AND c.is_published`,
@@ -157,6 +161,38 @@ export class BookingsService {
     const client = await getPool().connect();
     try {
       await client.query('BEGIN');
+      // Serialize booking creation per owner so buffers are checked against
+      // every confirmed booking, including ones committed concurrently. The
+      // exclusion constraint still protects the exact interval as a backstop.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        owner.user_id,
+      ]);
+      const slotStart = new Date(slot.startAt);
+      const slotEnd = new Date(slot.endAt);
+      const { rows: conflicts } = await client.query<{ start_at: Date; end_at: Date }>(
+        `SELECT start_at, end_at FROM bookings
+          WHERE owner_id = $1 AND status = 'confirmed'
+            AND start_at < $3 AND end_at > $2`,
+        [
+          owner.user_id,
+          new Date(slotStart.getTime() - owner.buffer_after_minutes * 60_000),
+          new Date(slotEnd.getTime() + owner.buffer_before_minutes * 60_000),
+        ],
+      );
+      if (
+        conflicts.some((b) =>
+          bufferedIntervalsOverlap(
+            slotStart.getTime(),
+            slotEnd.getTime(),
+            b.start_at.getTime(),
+            b.end_at.getTime(),
+            owner.buffer_before_minutes,
+            owner.buffer_after_minutes,
+          ),
+        )
+      ) {
+        throw slotUnavailable();
+      }
       // MZ-019: one owner-scoped lead per normalized email; repeat bookings
       // refresh the display email/name and last-seen timestamp. MZ-026 only
       // emits a new-lead notification when the row is first created.

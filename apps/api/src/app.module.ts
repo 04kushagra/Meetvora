@@ -3,6 +3,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
 import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { AvailabilityModule } from './availability/availability.module';
+import { BookingRulesModule } from './booking-rules/booking-rules.module';
 import { BookingsModule } from './bookings/bookings.module';
 import { CardModule } from './card/card.module';
 import { EmailsModule } from './emails/emails.module';
@@ -23,6 +24,7 @@ const testControllers =
     AuthModule,
     CardModule,
     AvailabilityModule,
+    BookingRulesModule,
     MeetingTypesModule,
     LeadsModule,
     AnalyticsModule,

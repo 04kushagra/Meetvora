@@ -26,3 +26,21 @@ export function intervalsOverlap(
 ): boolean {
   return busyStart < end && start < busyEnd;
 }
+
+/**
+ * Booking conflict test with owner buffers. Buffers expand an existing
+ * confirmed booking outward, so a new meeting must leave the requested
+ * clearance on both sides.
+ */
+export function bufferedIntervalsOverlap(
+  start: number,
+  end: number,
+  busyStart: number,
+  busyEnd: number,
+  bufferBeforeMinutes: number,
+  bufferAfterMinutes: number,
+): boolean {
+  const before = Math.max(0, bufferBeforeMinutes) * 60_000;
+  const after = Math.max(0, bufferAfterMinutes) * 60_000;
+  return intervalsOverlap(start, end, busyStart - before, busyEnd + after);
+}

@@ -49,6 +49,12 @@ const PATHS: Record<string, ReactNode> = {
       <path d="m10 14 4 4M14 14l-4 4" />
     </>
   ),
+  refresh: (
+    <>
+      <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+      <path d="M21 3v6h-6" />
+    </>
+  ),
   mail: (
     <>
       <rect x="3" y="5" width="18" height="14" rx="2" />

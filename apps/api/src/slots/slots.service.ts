@@ -1,16 +1,32 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import type { PoolClient } from 'pg';
 import { getPool } from '../db';
-import { intervalsOverlap, slotStartsInWindow } from './slot-generation';
+import { bufferedIntervalsOverlap, slotStartsInWindow } from './slot-generation';
 import { addDays, isValidTimeZone, timeMinutes, weekdayOf, zonedTimeToUtc } from './timezone';
 
 export type Slot = { startAt: string; endAt: string };
 
-type OwnerRow = { user_id: string; timezone: string };
+type OwnerRow = {
+  user_id: string;
+  timezone: string;
+  buffer_before_minutes: number;
+  buffer_after_minutes: number;
+  min_notice_minutes: number;
+  max_horizon_days: number;
+};
 type RuleRow = { weekday: number; start_local: string; end_local: string };
 type BookingRow = { start_at: Date; end_at: Date };
 
+export type SlotOptions = {
+  /** Internal reschedule support: ignore this booking when testing conflicts. */
+  excludeBookingId?: string;
+  /** Run reads on an existing transaction (reschedule holds an owner lock). */
+  db?: Pick<PoolClient, 'query'>;
+};
+
 const DURATIONS = new Set([30, 45, 60]);
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const DAY_MS = 86_400_000;
 
 function parseDate(value: string | undefined): string {
   if (!value || !DATE_RE.test(value)) throw new BadRequestException('date must be YYYY-MM-DD');
@@ -31,6 +47,7 @@ export class SlotsService {
   async getSlots(
     handle: string,
     query: { date?: string; duration?: string; timezone?: string },
+    options: SlotOptions = {},
   ): Promise<{
     timezone: string;
     ownerTimezone: string;
@@ -46,9 +63,11 @@ export class SlotsService {
     const timezone = query.timezone ?? 'UTC';
     if (!isValidTimeZone(timezone)) throw new BadRequestException('timezone must be a valid IANA zone');
 
-    const pool = getPool();
+    const pool = options.db ?? getPool();
     const { rows: owners } = await pool.query<OwnerRow>(
-      `SELECT c.user_id, u.timezone
+      `SELECT c.user_id, u.timezone,
+              u.buffer_before_minutes, u.buffer_after_minutes,
+              u.min_notice_minutes, u.max_horizon_days
          FROM cards c JOIN users u ON u.id = c.user_id
         WHERE u.handle = $1 AND c.is_published`,
       [handle],
@@ -81,11 +100,22 @@ export class SlotsService {
     const { rows: bookings } = await pool.query<BookingRow>(
       `SELECT start_at, end_at FROM bookings
         WHERE owner_id = $1 AND status = 'confirmed'
-          AND start_at < $3 AND end_at > $2`,
-      [owner.user_id, rangeStart, rangeEnd],
+          AND start_at < $3 AND end_at > $2
+          AND ($4::uuid IS NULL OR id <> $4)`,
+      [
+        owner.user_id,
+        new Date(rangeStart.getTime() - owner.buffer_after_minutes * 60_000),
+        new Date(rangeEnd.getTime() + owner.buffer_before_minutes * 60_000),
+        options.excludeBookingId ?? null,
+      ],
     );
 
     const now = Date.now();
+    const earliestStart = now + owner.min_notice_minutes * 60_000;
+    const latestStart =
+      owner.max_horizon_days > 0 ? now + owner.max_horizon_days * DAY_MS : null;
+    const bufferBefore = owner.buffer_before_minutes;
+    const bufferAfter = owner.buffer_after_minutes;
     const slots: Slot[] = [];
     const seen = new Set<string>();
     for (const ownerDate of ownerDates) {
@@ -101,15 +131,19 @@ export class SlotsService {
           const endAt = new Date(startAt.getTime() + duration * 60_000);
           if (startAt < rangeStart || startAt >= rangeEnd) continue;
           if (startAt.getTime() <= now) continue;
+          if (startAt.getTime() < earliestStart) continue;
+          if (latestStart !== null && startAt.getTime() > latestStart) continue;
           const key = startAt.toISOString();
           if (seen.has(key)) continue;
           if (
             bookings.some((b) =>
-              intervalsOverlap(
+              bufferedIntervalsOverlap(
                 startAt.getTime(),
                 endAt.getTime(),
                 b.start_at.getTime(),
                 b.end_at.getTime(),
+                bufferBefore,
+                bufferAfter,
               ),
             )
           ) {

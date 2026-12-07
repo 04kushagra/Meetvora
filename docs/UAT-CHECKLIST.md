@@ -1,8 +1,8 @@
 # Demo UAT checklist
 
-Manual-review checklist for the Meetvora demo MVP. Every item is backed by an automated suite; the last full regression was run on **2026-12-07** against app commit `56c10c5` (MZ-030 adds documentation and the reset script only).
+Manual-review checklist for the Meetvora demo MVP. Every item is backed by an automated suite; the last full regression was run on **2026-12-07** against the MZ-031/MZ-032 delivery tree (based on commit `3f6611d`).
 
-**Result: 14 / 14 UAT checks pass.**
+**Result: 16 / 16 UAT checks pass (14 MVP + 2 post-MVP scheduling extensions).**
 
 Environment: PostgreSQL 14 in Docker, seeded demo owner `priya@example.test`, NestJS API on `localhost:4000`, Vite web on `localhost:5173`, headless system Chrome via Playwright.
 
@@ -24,6 +24,13 @@ Environment: PostgreSQL 14 in Docker, seeded demo owner `priya@example.test`, Ne
 | 12 | Booking/cancellation creates a notification and a clearly simulated email record. | `test:notifications` 24/24, `test:emails` 18/18, `test:notifications:ui` 16/16, `test:emails:ui` 13/13 | Pass |
 | 13 | An owner cannot access another owner's private leads, booking details or emails. | `test:authz` 8/8, `test:security` 26/26 | Pass |
 | 14 | Mobile card, booking form, keyboard navigation and empty states work. | `test:critical:ui` 14/14 (390px card + full mobile booking), `test:overview:ui` 32/32 (keyboard tabs, mobile layout), `test:ui-states` 45/45, `test:theme:ui` 24/24 | Pass |
+
+## Post-MVP scheduling extension checks
+
+| # | Check | Automated evidence | Result |
+|---|---|---|---|
+| 15 | Owner buffers, minimum notice and booking horizon enforce zero-default policies, hide invalid slots and reject buffer/notice conflicts with 409. | `test:scheduling` 40/40 (shared), `test:scheduling:ui` 11/11, `test:unit` 15/15 | Pass |
+| 16 | A visitor with the booking token can move a confirmed booking, the old slot is released, the new one is blocked and reschedule side effects/`.ics` sequence are recorded. | `test:scheduling` 40/40 (shared), `test:scheduling:ui` 11/11 | Pass |
 
 ## Demo safety audit
 
@@ -58,11 +65,13 @@ npm run test:bookings
 npm run test:bookings:ui
 npm run test:bookings:concurrency
 npm run test:calendar
+npm run test:scheduling
 npm run test:leads
 npm run test:notifications
 npm run test:emails
 npm run test:notifications:ui
 npm run test:emails:ui
+npm run test:scheduling:ui
 npm run test:authz
 npm run test:security
 npm run test:overview:ui

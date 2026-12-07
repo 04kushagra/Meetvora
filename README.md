@@ -1,6 +1,6 @@
 # Meetvora
 
-Meetvora is a demo MVP for a shareable digital business card and timezone-aware meeting booking. One owner can publish a profile, share links/QR, configure weekly availability and 30/45/60-minute meeting types, receive bookings without overlaps, capture leads, and review analytics, notifications and **simulated** email records.
+Meetvora is a demo MVP for a shareable digital business card and timezone-aware meeting booking. One owner can publish a profile, share links/QR, configure weekly availability, booking buffers/limits and 30/45/60-minute meeting types, receive bookings without overlaps, capture leads, and review analytics, notifications and **simulated** email records. Visitors can cancel or reschedule with a secure booking token.
 
 Everything in the demo is fictitious: Priya is a seeded example owner, there are **no payments**, and **no email is ever delivered** (no SMTP/network provider is configured).
 
@@ -116,7 +116,7 @@ npm run test:critical:ui     # public link → booking → .ics → owner dashbo
 
 | Command | Coverage |
 |---|---|
-| `npm run test:unit` | Slot boundaries, DST/timezone rollover, email normalization/validation, booking input |
+| `npm run test:unit` | Slot boundaries, DST/timezone rollover, email normalization/validation, booking input, buffer expansion |
 | `npm run test:critical:ui` | Continuous public-link → booking → `.ics` → owner-dashboard journey plus a 390px mobile booking |
 
 ### API integration suites
@@ -129,6 +129,7 @@ npm run test:critical:ui     # public link → booking → .ics → owner dashbo
 | `npm run test:availability` / `test:meeting-types` | Weekly windows and 30/45/60-minute types |
 | `npm run test:bookings` / `test:bookings:concurrency` | Booking validation, 409 conflicts, concurrent races |
 | `npm run test:calendar` / `test:cancellation` | `.ics` invite and token-protected cancellation |
+| `npm run test:scheduling` | Booking rules, buffers/notice/horizon, buffer races and token-protected rescheduling |
 | `npm run test:leads` / `test:leads:view` | Normalized-email lead upsert, no anonymous leads, owner list |
 | `npm run test:events` | Public card/save/link events, rate limiting, server-owned booking events |
 | `npm run test:analytics` / `test:overview` | Event totals/funnel and dashboard summary |
@@ -144,12 +145,13 @@ npm run test:critical:ui     # public link → booking → .ics → owner dashbo
 | `npm run test:public:ui` / `test:handle:ui` / `test:share:ui` | Public card, not-found handles, copy link, QR, Web Share |
 | `npm run test:links:ui` / `test:availability:ui` / `test:meeting-types:ui` | Owner editors |
 | `npm run test:slots:ui` / `test:bookings:ui` / `test:cancellation:ui` | Slot picker, booking/conflict form, cancellation |
+| `npm run test:scheduling:ui` | Booking-rules editor persistence and visitor reschedule flow |
 | `npm run test:leads:ui` / `test:events:ui` / `test:analytics:ui` | Leads, event capture, analytics panel |
 | `npm run test:overview:ui` / `test:bookings:list:ui` | Dashboard navigation/overview, booking views, mobile/keyboard |
 | `npm run test:notifications:ui` / `test:emails:ui` | Notification bell/feed and simulated email log |
 | `npm run test:ui-states` | Loading, empty, retryable error and 404-vs-outage states |
 
-The complete 14-point PRD UAT mapping and latest evidence are in [`docs/UAT-CHECKLIST.md`](docs/UAT-CHECKLIST.md). Story-level results are in [`docs/STORY_TRACKER.md`](docs/STORY_TRACKER.md).
+The complete 16-point UAT mapping (14 MVP checks + 2 post-MVP scheduling extensions) and latest evidence are in [`docs/UAT-CHECKLIST.md`](docs/UAT-CHECKLIST.md). Story-level results are in [`docs/STORY_TRACKER.md`](docs/STORY_TRACKER.md).
 
 ## Reset the demo
 
@@ -167,9 +169,10 @@ npm run db:seed           # only re-seed Priya, keeping other data
 
 - **Fictitious data only:** Priya, `priya@example.test`, `example.test`/`example` URLs and every test fixture are synthetic.
 - **No payments:** payments, subscriptions and billing are explicitly out of scope; no payment SDK or checkout exists.
-- **No real email:** booking, cancellation and new-lead records are written to `email_logs` with simulated status and shown as `Simulated — not delivered`. There is no SMTP/network send path.
+- **No real email:** booking, cancellation, reschedule and new-lead records are written to `email_logs` with simulated status and shown as `Simulated — not delivered`. There is no SMTP/network send path.
 - **Single-owner demo:** there is no team/enterprise RBAC, SSO, MFA or account lifecycle.
 - **Calendar scope:** `.ics` export works, but external Google/Outlook commitments are not read, so this is not full cross-calendar conflict prevention.
+- **Booking rules:** buffers/limits are owner-wide (not per meeting type) and existing bookings are not moved when policy changes; rescheduling keeps the same duration/meeting type and token.
 - **Rate limiting:** fixed-window counters are in-process memory, appropriate for one demo API process; they reset on restart and are not shared across instances.
 - **Analytics:** only card views, saves, link clicks, bookings and cancellations are counted; there are no revenue, pipeline or ROI claims.
 - **Recovery:** failed dashboard/public panels require a manual Retry; there is no global offline banner or automatic backoff.

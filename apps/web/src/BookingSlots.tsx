@@ -24,6 +24,15 @@ type CancelledBooking = {
   cancelledAt: string;
   meetingType: { id: string; title: string };
 };
+type RescheduledBooking = {
+  reference: string;
+  status: 'confirmed';
+  startAt: string;
+  endAt: string;
+  timezone: string;
+  durationMinutes: number;
+  meetingType: { id: string; title: string };
+};
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -65,6 +74,15 @@ function dateInZone(iso: string, timeZone: string): string {
   }).format(new Date(iso));
 }
 
+function isoDateInZone(iso: string, timeZone: string): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(new Date(iso));
+}
+
 /**
  * Public slot picker (MZ-014), booking form (MZ-015), calendar download
  * (MZ-017) and token-protected cancellation (MZ-018). UTC instants from the
@@ -97,6 +115,16 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState<string | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [rescheduling, setRescheduling] = useState(false);
+  const [rescheduleDate, setRescheduleDate] = useState('');
+  const [rescheduleSlots, setRescheduleSlots] = useState<Slot[]>([]);
+  const [rescheduleStatus, setRescheduleStatus] = useState<'idle' | 'loading' | 'ready' | 'error'>(
+    'idle',
+  );
+  const [rescheduleError, setRescheduleError] = useState<string | null>(null);
+  const [rescheduleSubmitting, setRescheduleSubmitting] = useState<string | null>(null);
+  const [rescheduleSuccess, setRescheduleSuccess] = useState<string | null>(null);
+  const [rescheduleRefreshKey, setRescheduleRefreshKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -159,6 +187,40 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
     setSlotError(null);
   }, [duration, date, timezone]);
 
+  useEffect(() => {
+    if (!rescheduling || !confirmed || !rescheduleDate) return;
+    const controller = new AbortController();
+    setRescheduleStatus('loading');
+    setRescheduleError(null);
+    const params = new URLSearchParams({
+      token: confirmed.accessToken,
+      date: rescheduleDate,
+    });
+    fetch(
+      `/api/v1/public/bookings/${encodeURIComponent(confirmed.reference)}/reschedule-slots?${params}`,
+      { signal: controller.signal },
+    )
+      .then(async (res) => {
+        const data: { slots?: Slot[]; message?: unknown } = await res.json();
+        if (!res.ok) {
+          throw new Error(
+            typeof data.message === 'string'
+              ? data.message
+              : 'Could not load reschedule slots.',
+          );
+        }
+        setRescheduleSlots(data.slots ?? []);
+        setRescheduleStatus('ready');
+      })
+      .catch((err: Error) => {
+        if (err.name === 'AbortError') return;
+        setRescheduleSlots([]);
+        setRescheduleError(err.message || 'Could not load reschedule slots.');
+        setRescheduleStatus('error');
+      });
+    return () => controller.abort();
+  }, [rescheduling, confirmed, rescheduleDate, rescheduleRefreshKey]);
+
   const selectedType = types.find((type) => type.durationMinutes === duration) ?? null;
 
   async function submitBooking(event: FormEvent) {
@@ -212,6 +274,8 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
         setCancelled(null);
         setCancelStage('idle');
         setCancelError(null);
+        setRescheduling(false);
+        setRescheduleSuccess(null);
         setSelected(null);
         setName('');
         setEmail('');
@@ -258,11 +322,71 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
         setCancelled(data.booking);
         setConfirmed(null);
         setCancelStage('idle');
+        setRescheduling(false);
+        setRescheduleSuccess(null);
       }
     } catch {
       setCancelError('Could not cancel the booking. Please try again.');
     } finally {
       setCancelling(false);
+    }
+  }
+
+  async function rescheduleBooking(slot: Slot) {
+    if (!confirmed) return;
+    setRescheduleSubmitting(slot.startAt);
+    setRescheduleError(null);
+    try {
+      const res = await fetch(
+        `/api/v1/public/bookings/${encodeURIComponent(confirmed.reference)}/reschedule`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ token: confirmed.accessToken, startAt: slot.startAt }),
+        },
+      );
+      const data: {
+        booking?: RescheduledBooking;
+        message?: unknown;
+        error?: unknown;
+      } = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (res.status === 409 && data.error === 'RESCHEDULE_CLOSED') {
+          setRescheduleError('Rescheduling closes one hour before the start time.');
+        } else if (res.status === 409) {
+          setRescheduleError('That time was just taken. Please pick another slot.');
+          setRescheduleRefreshKey((key) => key + 1);
+        } else {
+          setRescheduleError(
+            typeof data.message === 'string'
+              ? data.message
+              : 'Could not reschedule the booking.',
+          );
+        }
+        return;
+      }
+      if (data.booking) {
+        setConfirmed({
+          ...confirmed,
+          startAt: data.booking.startAt,
+          endAt: data.booking.endAt,
+          timezone: data.booking.timezone,
+          durationMinutes: data.booking.durationMinutes,
+          meetingType: data.booking.meetingType,
+        });
+        setRescheduling(false);
+        setRescheduleSuccess(
+          `Booking moved to ${dateInZone(data.booking.startAt, data.booking.timezone)} · ${timeInZone(
+            data.booking.startAt,
+            data.booking.timezone,
+          )} (${data.booking.timezone}).`,
+        );
+        setRefreshKey((key) => key + 1);
+      }
+    } catch {
+      setRescheduleError('Could not reschedule the booking. Please try again.');
+    } finally {
+      setRescheduleSubmitting(null);
     }
   }
 
@@ -478,6 +602,186 @@ export default function BookingSlots({ handle, theme }: { handle: string; theme:
           >
             Book another time
           </button>
+
+          {rescheduleSuccess && (
+            <p
+              role="status"
+              data-testid="booking-reschedule-success"
+              style={{ color: theme.muted, fontSize: '0.88rem', margin: '0.7rem 0 0' }}
+            >
+              {rescheduleSuccess}
+            </p>
+          )}
+
+          {!rescheduling && (
+            <button
+              type="button"
+              data-testid="booking-reschedule"
+              onClick={() => {
+                setRescheduling(true);
+                setRescheduleDate(isoDateInZone(confirmed.startAt, confirmed.timezone));
+                setRescheduleSlots([]);
+                setRescheduleStatus('idle');
+                setRescheduleError(null);
+                setRescheduleSuccess(null);
+              }}
+              style={{
+                marginTop: '0.7rem',
+                background: 'transparent',
+                border: `1px solid ${theme.border}`,
+                color: theme.text,
+                borderRadius: radii.sm,
+                padding: '0.4rem 0.75rem',
+                fontSize: '0.82rem',
+                cursor: 'pointer',
+              }}
+            >
+              Reschedule booking
+            </button>
+          )}
+
+          {rescheduling && (
+            <div
+              data-testid="booking-reschedule-panel"
+              style={{
+                marginTop: '0.9rem',
+                padding: '0.85rem 0.9rem',
+                border: `1px solid ${theme.border}`,
+                borderRadius: radii.md,
+                background: theme.bg,
+              }}
+            >
+              <h3 style={{ fontSize: '0.95rem', margin: 0 }}>Reschedule booking</h3>
+              <p style={{ color: theme.muted, fontSize: '0.84rem', margin: '0.25rem 0 0.7rem' }}>
+                Pick another available time. Your booking reference and calendar invite stay the
+                same.
+              </p>
+              <input
+                type="date"
+                aria-label="Reschedule date"
+                data-testid="booking-reschedule-date"
+                value={rescheduleDate}
+                onChange={(e) => setRescheduleDate(e.target.value)}
+                style={{
+                  background: theme.surface,
+                  color: theme.text,
+                  border: `1px solid ${theme.border}`,
+                  borderRadius: radii.sm,
+                  padding: '0.4rem 0.55rem',
+                  colorScheme: theme.dark ? 'dark' : 'light',
+                }}
+              />
+
+              <div style={{ marginTop: '0.75rem' }}>
+                {rescheduleStatus === 'loading' && (
+                  <p
+                    data-testid="booking-reschedule-loading"
+                    style={{ color: theme.muted, fontSize: '0.86rem', margin: 0 }}
+                  >
+                    Loading slots…
+                  </p>
+                )}
+                {rescheduleStatus === 'ready' && rescheduleSlots.length === 0 && (
+                  <p
+                    data-testid="booking-reschedule-empty"
+                    style={{ color: theme.muted, fontSize: '0.86rem', margin: 0 }}
+                  >
+                    No other slots on this date — try another day.
+                  </p>
+                )}
+                {rescheduleStatus === 'ready' && rescheduleSlots.length > 0 && (
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.45rem' }}>
+                    {rescheduleSlots.map((slot) => (
+                      <button
+                        key={slot.startAt}
+                        type="button"
+                        data-testid="booking-reschedule-slot"
+                        data-start={slot.startAt}
+                        disabled={rescheduleSubmitting !== null}
+                        onClick={() => void rescheduleBooking(slot)}
+                        style={{
+                          background: theme.surface,
+                          border: `1px solid ${theme.border}`,
+                          color: theme.text,
+                          borderRadius: radii.sm,
+                          padding: '0.4rem 0.7rem',
+                          fontSize: '0.86rem',
+                          cursor: rescheduleSubmitting !== null ? 'wait' : 'pointer',
+                          opacity: rescheduleSubmitting !== null ? 0.7 : 1,
+                        }}
+                      >
+                        {rescheduleSubmitting === slot.startAt
+                          ? 'Moving…'
+                          : timeInZone(slot.startAt, confirmed.timezone)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {rescheduleError && (
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.6rem',
+                    flexWrap: 'wrap',
+                    marginTop: '0.6rem',
+                  }}
+                >
+                  <p
+                    role="alert"
+                    data-testid="booking-reschedule-error"
+                    style={{ color: theme.accent, fontSize: '0.84rem', margin: 0 }}
+                  >
+                    {rescheduleError}
+                  </p>
+                  {rescheduleStatus === 'error' && (
+                    <button
+                      type="button"
+                      data-testid="booking-reschedule-retry"
+                      onClick={() => setRescheduleRefreshKey((key) => key + 1)}
+                      style={{
+                        background: 'transparent',
+                        border: `1px solid ${theme.border}`,
+                        color: theme.text,
+                        borderRadius: radii.sm,
+                        padding: '0.3rem 0.65rem',
+                        fontSize: '0.82rem',
+                        fontWeight: 600,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Try again
+                    </button>
+                  )}
+                </div>
+              )}
+
+              <button
+                type="button"
+                data-testid="booking-reschedule-close"
+                disabled={rescheduleSubmitting !== null}
+                onClick={() => {
+                  setRescheduling(false);
+                  setRescheduleError(null);
+                }}
+                style={{
+                  marginTop: '0.7rem',
+                  background: 'transparent',
+                  border: `1px solid ${theme.border}`,
+                  color: theme.muted,
+                  borderRadius: radii.sm,
+                  padding: '0.35rem 0.7rem',
+                  fontSize: '0.82rem',
+                  cursor: rescheduleSubmitting !== null ? 'wait' : 'pointer',
+                }}
+              >
+                Keep current time
+              </button>
+            </div>
+          )}
+
           {cancelControls}
         </div>
       ) : (

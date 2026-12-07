@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const { intervalsOverlap, slotStartsInWindow } = require(
+const { bufferedIntervalsOverlap, intervalsOverlap, slotStartsInWindow } = require(
   '../../apps/api/dist/slots/slot-generation.js',
 );
 const { addDays, dateInZone, isValidTimeZone, weekdayOf, zonedTimeToUtc } = require(
@@ -50,6 +50,21 @@ test('booking overlap is half-open so back-to-back slots do not conflict', () =>
   assert.equal(intervalsOverlap(...first, MIN('08:45'), MIN('09:15')), true);
   assert.equal(intervalsOverlap(...first, MIN('08:00'), MIN('10:00')), true);
   assert.equal(intervalsOverlap(...first, ...first), true);
+});
+
+test('buffers expand confirmed bookings but keep exact boundaries open', () => {
+  const at = (time) => MIN(time) * 60_000;
+  const busy = [at('10:00'), at('10:30')];
+  assert.equal(bufferedIntervalsOverlap(at('10:30'), at('11:00'), ...busy, 0, 0), false);
+  assert.equal(bufferedIntervalsOverlap(at('10:30'), at('11:00'), ...busy, 0, 15), true);
+  assert.equal(bufferedIntervalsOverlap(at('11:00'), at('11:30'), ...busy, 0, 15), false);
+  assert.equal(bufferedIntervalsOverlap(at('09:30'), at('10:00'), ...busy, 15, 0), true);
+  assert.equal(bufferedIntervalsOverlap(at('09:00'), at('09:30'), ...busy, 15, 0), false);
+  assert.equal(bufferedIntervalsOverlap(at('11:00'), at('11:30'), ...busy, -15, -15), false);
+  assert.equal(
+    bufferedIntervalsOverlap(at('11:30'), at('12:00'), at('10:00'), at('11:00'), 0, 30),
+    false,
+  );
 });
 
 test('calendar-day arithmetic rolls over months, years and leap days', () => {
