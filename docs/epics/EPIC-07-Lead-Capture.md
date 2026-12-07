@@ -1,6 +1,6 @@
 # EPIC-07 — Lead Capture & Management
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,8 +16,8 @@ Bookings with the same normalized email create one owner-scoped lead; anonymous 
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-019](../stories/EPIC-07/MZ-019.md) | Upsert lead from booking | P0 | To do |
-| [MZ-020](../stories/EPIC-07/MZ-020.md) | View captured leads | P0 | To do |
+| [MZ-019](../stories/EPIC-07/MZ-019.md) | Upsert lead from booking | P0 | Done |
+| [MZ-020](../stories/EPIC-07/MZ-020.md) | View captured leads | P0 | Done |
 
 ## Acceptance / delivery rules
 

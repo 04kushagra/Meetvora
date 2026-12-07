@@ -1,6 +1,6 @@
 # EPIC-01 — Project Foundation & Dashboard Shell
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -19,7 +19,7 @@ Owners can sign in and find cards, availability, bookings, leads, analytics, not
 | [MZ-001](../stories/EPIC-01/MZ-001.md) | Establish repository structure | P0 | Done |
 | [MZ-002](../stories/EPIC-01/MZ-002.md) | Install database and migration pipeline | P0 | Done |
 | [MZ-003](../stories/EPIC-01/MZ-003.md) | Seed Priya demo data | P0 | Done |
-| [MZ-023](../stories/EPIC-01/MZ-023.md) | Dashboard navigation and overview | P0 | To do |
+| [MZ-023](../stories/EPIC-01/MZ-023.md) | Dashboard navigation and overview | P0 | Done |
 
 ## Acceptance / delivery rules
 

@@ -1,6 +1,6 @@
 # EPIC-06 — Booking Management & Calendar Exports
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,11 +16,11 @@ Parallel overlapping bookings cannot both succeed; a conflicting booking receive
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-015](../stories/EPIC-06/MZ-015.md) | Create a booking | P0 | To do |
-| [MZ-016](../stories/EPIC-06/MZ-016.md) | Prevent double booking under concurrency | P0 | To do |
-| [MZ-017](../stories/EPIC-06/MZ-017.md) | Provide `.ics` calendar invitation | P0 | To do |
-| [MZ-018](../stories/EPIC-06/MZ-018.md) | Cancel booking securely | P0 | To do |
-| [MZ-024](../stories/EPIC-06/MZ-024.md) | Owner booking list | P0 | To do |
+| [MZ-015](../stories/EPIC-06/MZ-015.md) | Create a booking | P0 | Done |
+| [MZ-016](../stories/EPIC-06/MZ-016.md) | Prevent double booking under concurrency | P0 | Done |
+| [MZ-017](../stories/EPIC-06/MZ-017.md) | Provide `.ics` calendar invitation | P0 | Done |
+| [MZ-018](../stories/EPIC-06/MZ-018.md) | Cancel booking securely | P0 | Done |
+| [MZ-024](../stories/EPIC-06/MZ-024.md) | Owner booking list | P0 | Done |
 
 ## Acceptance / delivery rules
 

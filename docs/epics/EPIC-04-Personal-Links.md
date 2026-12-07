@@ -1,6 +1,6 @@
 # EPIC-04 — Personal Links & QR Sharing
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,8 +16,8 @@ The sample `/#/priya` route, copied URL and QR all open the same published card.
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-010](../stories/EPIC-04/MZ-010.md) | Resolve unique personal handles | P0 | To do |
-| [MZ-011](../stories/EPIC-04/MZ-011.md) | Copy link and show QR code | P0 | To do |
+| [MZ-010](../stories/EPIC-04/MZ-010.md) | Resolve unique personal handles | P0 | Done |
+| [MZ-011](../stories/EPIC-04/MZ-011.md) | Copy link and show QR code | P0 | Done |
 
 ## Acceptance / delivery rules
 

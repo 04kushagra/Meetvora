@@ -1,6 +1,6 @@
 # EPIC-05 — Availability & Slot Generation
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,9 +16,9 @@ Configure weekly windows and generate valid, timezone-aware meeting slots.
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-012](../stories/EPIC-05/MZ-012.md) | Weekly availability editor | P0 | To do |
-| [MZ-013](../stories/EPIC-05/MZ-013.md) | Meeting types 30/45/60 | P0 | To do |
-| [MZ-014](../stories/EPIC-05/MZ-014.md) | Generate timezone-correct slots | P0 | To do |
+| [MZ-012](../stories/EPIC-05/MZ-012.md) | Weekly availability editor | P0 | Done |
+| [MZ-013](../stories/EPIC-05/MZ-013.md) | Meeting types 30/45/60 | P0 | Done |
+| [MZ-014](../stories/EPIC-05/MZ-014.md) | Generate timezone-correct slots | P0 | Done |
 
 ## Acceptance / delivery rules
 

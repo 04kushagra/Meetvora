@@ -1,6 +1,6 @@
 # EPIC-09 — Notifications & Simulated Emails
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,8 +16,8 @@ A new booking, cancellation or lead creates correct notifications and clearly la
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-026](../stories/EPIC-09/MZ-026.md) | Owner notification bell | P0 | To do |
-| [MZ-027](../stories/EPIC-09/MZ-027.md) | Simulated email records | P0 | To do |
+| [MZ-026](../stories/EPIC-09/MZ-026.md) | Owner notification bell | P0 | Done |
+| [MZ-027](../stories/EPIC-09/MZ-027.md) | Simulated email records | P0 | Done |
 
 ## Acceptance / delivery rules
 

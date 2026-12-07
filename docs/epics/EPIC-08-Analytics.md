@@ -1,6 +1,6 @@
 # EPIC-08 — Engagement Analytics
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,8 +16,8 @@ Owner sees card views, card saves, link clicks and booking totals with clear dat
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-021](../stories/EPIC-08/MZ-021.md) | Capture card and link events | P0 | To do |
-| [MZ-022](../stories/EPIC-08/MZ-022.md) | Analytics aggregates and funnel | P0 | To do |
+| [MZ-021](../stories/EPIC-08/MZ-021.md) | Capture card and link events | P0 | Done |
+| [MZ-022](../stories/EPIC-08/MZ-022.md) | Analytics aggregates and funnel | P0 | Done |
 
 ## Acceptance / delivery rules
 

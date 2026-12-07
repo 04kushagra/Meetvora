@@ -1,6 +1,6 @@
 # EPIC-03 — Digital Business Cards
 
-**Status:** To do  
+**Status:** Done  
 **Priority:** MVP  
 **Scope:** Demo MVP, F1–F7 as applicable
 
@@ -16,10 +16,10 @@ A visitor can view a published card, click links and save a valid vCard; owners 
 
 | Story | Title | Priority | Status |
 |---|---|---|---|
-| [MZ-006](../stories/EPIC-03/MZ-006.md) | Edit card details | P0 | To do |
-| [MZ-007](../stories/EPIC-03/MZ-007.md) | Manage and reorder social links | P0 | To do |
-| [MZ-008](../stories/EPIC-03/MZ-008.md) | Select eight card themes | P0 | To do |
-| [MZ-009](../stories/EPIC-03/MZ-009.md) | Public card and contact save | P0 | To do |
+| [MZ-006](../stories/EPIC-03/MZ-006.md) | Edit card details | P0 | Done |
+| [MZ-007](../stories/EPIC-03/MZ-007.md) | Manage and reorder social links | P0 | Done |
+| [MZ-008](../stories/EPIC-03/MZ-008.md) | Select eight card themes | P0 | Done |
+| [MZ-009](../stories/EPIC-03/MZ-009.md) | Public card and contact save | P0 | Done |
 
 ## Acceptance / delivery rules
 
