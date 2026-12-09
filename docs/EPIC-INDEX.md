@@ -1,6 +1,6 @@
 # Meetzy EPIC Index
 
-Ten EPICs organize 30 MVP user stories plus the delivered MZ-031/MZ-032 post-MVP scheduling extensions. Each EPIC links to its individual story documents.
+Ten EPICs organize 30 MVP user stories plus the delivered MZ-031/MZ-032 scheduling extensions and MZ-033 deployment readiness. Each EPIC links to its individual story documents.
 
 - [EPIC-01 — Project Foundation & Dashboard Shell](epics/EPIC-01-Foundation.md) — 4 stories
 - [EPIC-02 — User Authentication & Ownership](epics/EPIC-02-Authentication.md) — 2 stories
@@ -11,6 +11,6 @@ Ten EPICs organize 30 MVP user stories plus the delivered MZ-031/MZ-032 post-MVP
 - [EPIC-07 — Lead Capture & Management](epics/EPIC-07-Lead-Capture.md) — 2 stories
 - [EPIC-08 — Engagement Analytics](epics/EPIC-08-Analytics.md) — 2 stories
 - [EPIC-09 — Notifications & Simulated Emails](epics/EPIC-09-Notifications.md) — 2 stories
-- [EPIC-10 — Quality Assurance & Demo Release](epics/EPIC-10-Testing-Release.md) — 4 stories
+- [EPIC-10 — Quality Assurance & Demo Release](epics/EPIC-10-Testing-Release.md) — 5 stories
 
 **Workflow:** select EPIC → choose smallest unblocked story → create GitHub Issue → implement + test → update `STORY_TRACKER.md` → mark Done after evidence is recorded.

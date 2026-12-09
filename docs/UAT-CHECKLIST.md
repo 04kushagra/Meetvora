@@ -1,10 +1,10 @@
 # Demo UAT checklist
 
-Manual-review checklist for the Meetvora demo MVP. Every item is backed by an automated suite; the last full regression was run on **2026-12-07** against app commit `45644d4` (MZ-031 booking rules + MZ-032 rescheduling).
+Manual-review checklist for the Meetvora demo MVP. Every item is backed by an automated suite; the last full regression was run on **2026-12-09** against the MZ-033 deployment-readiness tree (MZ-031 booking rules + MZ-032 rescheduling + MZ-033 deployment).
 
-**Result: 16 / 16 UAT checks pass (14 MVP + 2 post-MVP scheduling extensions).**
+**Result: 17 / 17 UAT checks pass (14 MVP + 2 scheduling extensions + deployment readiness).**
 
-Environment: PostgreSQL 14 in Docker, seeded demo owner `priya@example.test`, NestJS API on `localhost:4000`, Vite web on `localhost:5173`, headless system Chrome via Playwright.
+Environment: PostgreSQL 16 in Docker, seeded demo owner `priya@example.test`, NestJS API on `localhost:4000`, Vite web on `localhost:5173`, headless system Chrome via Playwright; deployment check uses the Compose stack on `localhost:8080`.
 
 ## PRD UAT checks
 
@@ -29,8 +29,14 @@ Environment: PostgreSQL 14 in Docker, seeded demo owner `priya@example.test`, Ne
 
 | # | Check | Automated evidence | Result |
 |---|---|---|---|
-| 15 | Owner buffers, minimum notice and booking horizon enforce zero-default policies, hide invalid slots and reject buffer/notice conflicts with 409. | `test:scheduling` 40/40 (shared), `test:scheduling:ui` 11/11, `test:unit` 15/15 | Pass |
+| 15 | Owner buffers, minimum notice and booking horizon enforce zero-default policies, hide invalid slots and reject buffer/notice conflicts with 409. | `test:scheduling` 40/40 (shared), `test:scheduling:ui` 11/11, `test:unit` 24/24 | Pass |
 | 16 | A visitor with the booking token can move a confirmed booking, the old slot is released, the new one is blocked and reschedule side effects/`.ics` sequence are recorded. | `test:scheduling` 40/40 (shared), `test:scheduling:ui` 11/11 | Pass |
+
+## Deployment readiness check
+
+| # | Check | Automated evidence | Result |
+|---|---|---|---|
+| 17 | The production container stack starts with health-gated migrations, liveness/readiness pass through nginx, weak secrets are refused, secure cookies are set and `SIGTERM` shuts down cleanly. | `test:deploy` 15/15, `test:unit` 24/24, Docker Compose smoke (API/web healthy through `:8080`), CI workflow | Pass |
 
 ## Demo safety audit
 
@@ -55,6 +61,7 @@ npm run dev:web               # terminal 2
 
 # UAT evidence (select any group)
 npm run test:unit
+npm run test:deploy
 npm run test:public
 npm run test:links
 npm run test:share:ui
@@ -78,6 +85,12 @@ npm run test:overview:ui
 npm run test:ui-states
 npm run test:theme:ui
 npm run test:critical:ui
+
+# Container deployment smoke
+cp .env.example .env          # set POSTGRES_PASSWORD, SESSION_SECRET, DEMO_PASSWORD
+docker compose up --build -d
+npm run deploy:smoke
+docker compose down -v
 ```
 
 Integration suites build the API and spawn their own instance on port 4100; browser suites use the running dev servers. The exact full-regression counts are recorded in [`STORY_TRACKER.md`](STORY_TRACKER.md) and the EPIC-10 story notes.

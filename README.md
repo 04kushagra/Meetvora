@@ -11,6 +11,7 @@ Everything in the demo is fictitious: Priya is a seeded example owner, there are
 - **Shared types:** `packages/shared`
 - **Database:** PostgreSQL 14+ with SQL migrations and a demo seed (`database/`)
 - **Tests:** Node integration suites + Playwright browser suites against system Chrome (`tests/`)
+- **Deployment:** multi-stage Dockerfile + Docker Compose (PostgreSQL, migrations, API, nginx)
 
 ## Structure
 
@@ -19,8 +20,11 @@ apps/api          NestJS REST API under /api/v1
 apps/web          Owner dashboard, public card, booking flow
 packages/shared   Shared types/constants
 database/         schema, migrations, reset and seed scripts
-docs/             PRD, architecture, backlog, stories, UAT checklist
+deploy/           nginx config for the container stack
+docs/             PRD, architecture, backlog, stories, UAT checklist, deployment runbook
 tests/            Unit, integration and browser end-to-end tests
+Dockerfile        Multi-stage api/web images
+docker-compose.yml  PostgreSQL, migrations, API and nginx
 ```
 
 ## Prerequisites
@@ -68,20 +72,39 @@ Open <http://localhost:5173>, sign in with `DEMO_EMAIL` / `DEMO_PASSWORD`, and u
 
 The seed is idempotent: re-running `npm run db:seed` resets Priya's profile, links, availability and meeting types without deleting bookings/leads. Use `npm run db:reset` to clear **all** demo data and re-seed from scratch.
 
+## Container deployment
+
+A multi-stage `Dockerfile` builds the API and web app, and `docker-compose.yml` runs PostgreSQL, one-shot migrations/seed, the API and nginx with health-gated startup. The API port is not published; nginx proxies `/api/` same-origin on `WEB_PORT` (8080).
+
+```bash
+cp .env.example .env
+# Set POSTGRES_PASSWORD, SESSION_SECRET and DEMO_PASSWORD.
+# For a production secret: openssl rand -base64 48
+
+docker compose up --build -d
+npm run deploy:smoke       # http://localhost:8080/api/v1/ready
+```
+
+Open <http://localhost:8080>. Keep `COOKIE_SECURE=false` for local HTTP; set it to `true` when serving behind HTTPS. The API exposes `/api/v1/health` (liveness) and `/api/v1/ready` (database readiness, 503 when unavailable). See [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) for environment, backup/restore, CI, production checklist and troubleshooting.
+
 ## Environment variables
 
 | Variable | Required | Purpose |
 |---|---|---|
-| `DATABASE_URL` | Yes | PostgreSQL connection string used by the API and scripts |
-| `SESSION_SECRET` | Yes | HMAC key for server-side session token hashes; use a long random value |
+| `DATABASE_URL` | Yes (local) | PostgreSQL connection string used by the API and scripts; Compose constructs its own container URL |
+| `SESSION_SECRET` | Yes | HMAC key for server-side session token hashes; production requires 32+ characters and rejects placeholders |
 | `DEMO_EMAIL` | Seed/tests | Seeded owner email; also used by demo login tests |
 | `DEMO_PASSWORD` | Seed/tests | Seeded owner password; never use a real password |
-| `API_PORT` | No (4000) | API port; the web dev proxy targets 4000 |
+| `API_HOST` / `API_PORT` | No (`0.0.0.0` / 4000) | API bind address and port; the web dev proxy targets 4000 |
 | `SESSION_TTL_HOURS` | No (168) | Session lifetime in hours |
-| `NODE_ENV` | No | `production` adds `Secure` to the session cookie and blocks `db:reset` |
+| `COOKIE_SECURE` | No | Adds `Secure` to session cookies; defaults to `true` when `NODE_ENV=production` |
+| `TRUST_PROXY_HOPS` | No (0) | Reverse proxies trusted for `X-Forwarded-For`; Compose nginx uses `1` |
+| `NODE_ENV` | No | `production` enables secure-cookie defaults, requires a strong secret and blocks `db:reset` |
 | `API_URL` | No | Integration test API override (default `http://localhost:4000/api/v1`) |
 | `WEB_URL` | No | Browser test URL override (default `http://localhost:5173`) |
-| `EMAIL_MODE` | No | Informational only: the demo records simulated emails and never sends |
+| `EMAIL_MODE` | No | Must be `simulated`; the API refuses to start with a real email mode |
+| `POSTGRES_USER` / `POSTGRES_PASSWORD` / `POSTGRES_DB` | Compose | Database credentials for the container stack; use a URL-safe password |
+| `WEB_PORT` | No (8080) | Host port for the nginx container |
 
 `.env` is gitignored. `.env.example` documents the expected shape with placeholders.
 
@@ -98,6 +121,10 @@ The seed is idempotent: re-running `npm run db:seed` resets Priya's profile, lin
 | `npm run db:seed` | Idempotent Priya demo seed |
 | `npm run db:reset` | **Destructive:** clear all application data, then re-seed Priya |
 | `npm run smoke` | Hit the API health endpoint |
+| `npm run deploy:up` | Build and start the Docker Compose stack |
+| `npm run deploy:smoke` | Check readiness through nginx on port 8080 |
+| `npm run deploy:logs` | Follow API and migration container logs |
+| `npm run deploy:down` | Stop the stack, keeping the database volume |
 
 ## Testing
 
@@ -107,7 +134,8 @@ Quick confidence pass with both servers running:
 
 ```bash
 npm run smoke
-npm run test:unit            # pure domain rules, no database
+npm run test:unit            # pure domain + deployment config rules
+npm run test:deploy          # liveness/readiness, cookies, graceful shutdown
 npm run test:auth            # demo login/logout against the dev API
 npm run test:critical:ui     # public link → booking → .ics → owner dashboard
 ```
@@ -116,7 +144,8 @@ npm run test:critical:ui     # public link → booking → .ics → owner dashbo
 
 | Command | Coverage |
 |---|---|
-| `npm run test:unit` | Slot boundaries, DST/timezone rollover, email normalization/validation, booking input, buffer expansion |
+| `npm run test:unit` | Slot boundaries, DST/timezone rollover, email normalization/validation, booking input, buffer expansion, deployment config |
+| `npm run test:deploy` | Liveness/readiness, database-down 503, security headers, secure production cookies, fail-fast config, graceful shutdown |
 | `npm run test:critical:ui` | Continuous public-link → booking → `.ics` → owner-dashboard journey plus a 390px mobile booking |
 
 ### API integration suites
@@ -136,6 +165,7 @@ npm run test:critical:ui     # public link → booking → .ics → owner dashbo
 | `npm run test:bookings:list` | Owner booking views (upcoming/past/cancelled) |
 | `npm run test:notifications` / `test:emails` | Owner feed/read state and simulated email records |
 | `npm run test:security` | Input validation, token secrecy, login/booking/cancel rate limits |
+| `npm run test:deploy` | Production config guards, liveness/readiness, security headers, secure cookies, graceful shutdown |
 
 ### Browser end-to-end suites
 
@@ -151,7 +181,7 @@ npm run test:critical:ui     # public link → booking → .ics → owner dashbo
 | `npm run test:notifications:ui` / `test:emails:ui` | Notification bell/feed and simulated email log |
 | `npm run test:ui-states` | Loading, empty, retryable error and 404-vs-outage states |
 
-The complete 16-point UAT mapping (14 MVP checks + 2 post-MVP scheduling extensions) and latest evidence are in [`docs/UAT-CHECKLIST.md`](docs/UAT-CHECKLIST.md). Story-level results are in [`docs/STORY_TRACKER.md`](docs/STORY_TRACKER.md).
+The complete 17-point UAT mapping (14 MVP checks + 2 scheduling extensions + deployment readiness) and latest evidence are in [`docs/UAT-CHECKLIST.md`](docs/UAT-CHECKLIST.md). Story-level results are in [`docs/STORY_TRACKER.md`](docs/STORY_TRACKER.md). GitHub Actions (`.github/workflows/ci.yml`) runs lint, typecheck, build, unit/API suites, focused browser suites and a Compose smoke test.
 
 ## Reset the demo
 
@@ -174,12 +204,13 @@ npm run db:seed           # only re-seed Priya, keeping other data
 - **Calendar scope:** `.ics` export works, but external Google/Outlook commitments are not read, so this is not full cross-calendar conflict prevention.
 - **Booking rules:** buffers/limits are owner-wide (not per meeting type) and existing bookings are not moved when policy changes; rescheduling keeps the same duration/meeting type and token.
 - **Rate limiting:** fixed-window counters are in-process memory, appropriate for one demo API process; they reset on restart and are not shared across instances.
+- **Deployment:** Compose is a single-host demo stack. TLS, DNS, managed PostgreSQL, registry publishing, backups and cloud provisioning are the operator's responsibility.
 - **Analytics:** only card views, saves, link clicks, bookings and cancellations are counted; there are no revenue, pipeline or ROI claims.
 - **Recovery:** failed dashboard/public panels require a manual Retry; there is no global offline banner or automatic backoff.
-- **Tests:** browser suites use system Chrome and local dev servers, not a cross-browser/device matrix.
+- **Tests:** browser suites use system Chrome and local dev servers, not a cross-browser/device matrix; CI runs a focused browser subset while the full suite is documented for local runs.
 
 ## Documentation
 
 - [PRD](docs/01-PRD.md) · [Architecture](docs/02-SYSTEM-ARCHITECTURE.md) · [Database design](docs/03-DATABASE-DESIGN.md)
 - [Product backlog](docs/04-PRODUCT-BACKLOG.md) · [Story tracker](docs/STORY_TRACKER.md)
-- [UAT checklist](docs/UAT-CHECKLIST.md) · [Epic 10](docs/epics/EPIC-10-Testing-Release.md)
+- [Deployment runbook](docs/DEPLOYMENT.md) · [UAT checklist](docs/UAT-CHECKLIST.md) · [Epic 10](docs/epics/EPIC-10-Testing-Release.md)

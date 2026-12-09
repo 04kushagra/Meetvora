@@ -1,0 +1,163 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Lint, typecheck, unit and integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: meetzy
+          POSTGRES_PASSWORD: meetzy
+          POSTGRES_DB: meetvora_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meetzy -d meetvora_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://meetzy:meetzy@localhost:5432/meetvora_ci
+      SESSION_SECRET: ci-session-secret-with-more-than-32-characters
+      DEMO_EMAIL: priya@example.test
+      DEMO_PASSWORD: ci-demo-password-123
+      NODE_ENV: test
+      EMAIL_MODE: simulated
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - run: npm run test:unit
+      - name: Start API
+        run: |
+          node apps/api/dist/main.js > api.log 2>&1 &
+          for attempt in $(seq 1 40); do
+            if curl -fsS http://localhost:4000/api/v1/ready >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat api.log
+          exit 1
+      - name: API integration suites
+        run: |
+          status=0
+          for suite in tests/*.integration.mjs; do
+            echo "::group::$suite"
+            if ! node "$suite"; then status=1; fi
+            echo "::endgroup::"
+          done
+          exit $status
+
+  ui:
+    name: Browser critical paths
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: quality
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: meetzy
+          POSTGRES_PASSWORD: meetzy
+          POSTGRES_DB: meetvora_ui
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U meetzy -d meetvora_ui"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://meetzy:meetzy@localhost:5432/meetvora_ui
+      SESSION_SECRET: ci-session-secret-with-more-than-32-characters
+      DEMO_EMAIL: priya@example.test
+      DEMO_PASSWORD: ci-demo-password-123
+      NODE_ENV: test
+      EMAIL_MODE: simulated
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run db:migrate
+      - run: npm run db:seed
+      - name: Start API and web
+        run: |
+          node apps/api/dist/main.js > api.log 2>&1 &
+          npm run dev:web -- --host 127.0.0.1 > web.log 2>&1 &
+          for attempt in $(seq 1 60); do
+            api=0; web=0
+            curl -fsS http://localhost:4000/api/v1/ready >/dev/null || api=1
+            curl -fsS http://localhost:5173/ >/dev/null || web=1
+            if [ "$api" = 0 ] && [ "$web" = 0 ]; then exit 0; fi
+            sleep 1
+          done
+          cat api.log web.log
+          exit 1
+      - name: Critical browser suites
+        run: |
+          npm run test:ui
+          npm run test:critical:ui
+          npm run test:scheduling:ui
+          npm run test:cancellation:ui
+          npm run test:ui-states
+
+  docker:
+    name: Docker and Compose packaging
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    needs: quality
+    env:
+      POSTGRES_USER: meetzy
+      POSTGRES_PASSWORD: ci-postgres-password
+      POSTGRES_DB: meetvora_docker
+      SESSION_SECRET: ci-compose-session-secret-with-more-than-32-characters
+      DEMO_EMAIL: priya@example.test
+      DEMO_PASSWORD: ci-demo-password-123
+      COOKIE_SECURE: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose file
+        run: docker compose config >/dev/null
+      - name: Build images
+        run: docker compose build
+      - name: Start the stack
+        run: docker compose up -d
+      - name: Wait for readiness through nginx
+        run: |
+          for attempt in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api/v1/ready >/dev/null; then exit 0; fi
+            sleep 2
+          done
+          docker compose logs
+          exit 1
+      - name: Smoke test the deployed demo
+        run: |
+          curl -fsS http://localhost:8080/api/v1/health
+          curl -fsS http://localhost:8080/ | grep -q '<div id="root">'
+          docker compose ps
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

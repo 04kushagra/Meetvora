@@ -61,8 +61,13 @@
     "test:emails:ui": "node tests/emails.ui.e2e.mjs",
     "test:ui-states": "node tests/ui-states.ui.e2e.mjs",
     "test:security": "npm run build -w @meetvora/api && node tests/security.integration.mjs",
-    "test:unit": "npm run build -w @meetvora/api && node --test tests/unit/critical-domain.test.mjs",
+    "test:deploy": "npm run build -w @meetvora/api && node tests/deployment.integration.mjs",
+    "test:unit": "npm run build -w @meetvora/api && node --test tests/unit/*.test.mjs",
     "test:critical:ui": "node tests/critical-path.ui.e2e.mjs",
+    "deploy:up": "docker compose up --build -d",
+    "deploy:down": "docker compose down",
+    "deploy:logs": "docker compose logs -f api migrate",
+    "deploy:smoke": "curl -fsS http://localhost:8080/api/v1/ready",
     "db:reset": "node database/reset.mjs && npm run db:seed"
   },
   "devDependencies": {

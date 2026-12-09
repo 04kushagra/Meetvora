@@ -22,7 +22,7 @@ function attributes(maxAge: number): string[] {
     'SameSite=Lax',
     `Max-Age=${maxAge}`,
   ];
-  if (config.nodeEnv === 'production') attrs.push('Secure');
+  if (config.secureCookies) attrs.push('Secure');
   return attrs;
 }
 

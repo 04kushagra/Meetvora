@@ -1,16 +1,18 @@
 # EPIC-10 — Quality Assurance & Demo Release
 
 **Status:** Done
-**Priority:** MVP  
+
+**Priority:** MVP + deployment extension
+
 **Scope:** Demo MVP, F1–F7 as applicable
 
 ## Goal
 
-Ensure the MVP is secure enough for a demo, testable, accessible and reproducible.
+Ensure the MVP is secure enough for a demo, testable, accessible, reproducible and packageable for a self-hosted deployment.
 
 ## Outcome / definition of success
 
-Core end-to-end flow and concurrency tests pass; public and private pages handle errors and empty states.
+Core end-to-end flow and concurrency tests pass; public and private pages handle errors and empty states; the Docker Compose stack starts with health-gated migrations and CI verifies the same paths.
 
 ## User stories
 
@@ -20,6 +22,7 @@ Core end-to-end flow and concurrency tests pass; public and private pages handle
 | [MZ-028](../stories/EPIC-10/MZ-028.md) | API input validation and secure defaults | P0 | Done |
 | [MZ-029](../stories/EPIC-10/MZ-029.md) | Automated critical path tests | P0 | Done |
 | [MZ-030](../stories/EPIC-10/MZ-030.md) | Demo release checklist and documentation | P0 | Done |
+| [MZ-033](../stories/EPIC-10/MZ-033.md) | Deployment readiness and CI | P1 | Done |
 
 ## Acceptance / delivery rules
 

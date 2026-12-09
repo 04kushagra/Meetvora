@@ -13,7 +13,7 @@ Use a **modular monolith**, not microservices, for the demo. One typed frontend,
 | Session | Secure httpOnly session cookie, server-side hashed token | Safer than localStorage tokens for a browser demo |
 | Email | Simulated email-log adapter | Transparent demonstration without outbound delivery |
 | QR and .ics | Server/client libraries with validated content | Standard interoperable exports |
-| Hosting | Static web + single API + managed Postgres | Low operational overhead |
+| Hosting | Docker Compose (nginx + API + PostgreSQL) or managed Postgres | Reproducible self-hosted demo with health-gated startup |
 
 Redis and message queues are **optional later**. They are not required to ship the demo.
 
@@ -181,7 +181,18 @@ Prefix: `/api/v1`; owner routes require auth; public endpoints are rate-limited.
 - Prefer a transaction and unique request key to prevent duplicated notifications/emails on retries.
 - Test keyboard navigation, focus states, form error messages, and mobile layouts.
 
-## 8. Directory structure (suggestion)
+## 8. Deployment topology
+
+The demo is packaged as a self-hosted Docker Compose stack:
+
+1. `db` — PostgreSQL 16 with a named volume and `pg_isready` healthcheck.
+2. `migrate` — one-shot API image running migrations plus the idempotent demo seed.
+3. `api` — non-root Node runtime; starts only after the database is healthy and migrations complete; exposes `/health` liveness and `/ready` database readiness.
+4. `web` — nginx serving the Vite build and proxying `/api/` to the API, so the browser stays same-origin and no CORS is required.
+
+Production configuration is validated at startup: weak/placeholder session secrets, non-PostgreSQL URLs, invalid ports/TTLs and non-simulated email modes fail fast. `SIGTERM` drains the HTTP server and PostgreSQL pool. GitHub Actions verifies lint, typecheck, build, unit tests, API integrations, focused browser paths and a full Compose smoke test. See [`DEPLOYMENT.md`](DEPLOYMENT.md).
+
+## 9. Directory structure (suggestion)
 
 ```text
 meetzy/

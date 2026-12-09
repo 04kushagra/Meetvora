@@ -1,6 +1,6 @@
 # Meetzy MVP — Product Backlog
 
-**Version:** 1.3 — all MVP stories plus MZ-031/MZ-032 post-MVP extensions delivered (2026-12-07)
+**Version:** 1.4 — all MVP stories plus MZ-031/MZ-032 scheduling extensions and MZ-033 deployment readiness delivered (2026-12-09)
 
 **Scope:** Demo-only MVP  
 **Source of truth:** Detailed story files under [`docs/stories/`](stories/); this page is the overview.
@@ -22,7 +22,7 @@
 | [EPIC-07](epics/EPIC-07-Lead-Capture.md) | Lead Capture & Management | 2 | Done |
 | [EPIC-08](epics/EPIC-08-Analytics.md) | Engagement Analytics | 2 | Done |
 | [EPIC-09](epics/EPIC-09-Notifications.md) | Notifications & Simulated Emails | 2 | Done |
-| [EPIC-10](epics/EPIC-10-Testing-Release.md) | Quality Assurance & Demo Release | 4 | Done |
+| [EPIC-10](epics/EPIC-10-Testing-Release.md) | Quality Assurance & Demo Release | 5 | Done |
 
 ## Prioritized user stories
 
@@ -107,6 +107,7 @@
 | [MZ-028](stories/EPIC-10/MZ-028.md) | API input validation and secure defaults | P0 | API implementation | Done |
 | [MZ-029](stories/EPIC-10/MZ-029.md) | Automated critical path tests | P0 | MZ-004–027 | Done |
 | [MZ-030](stories/EPIC-10/MZ-030.md) | Demo release checklist and documentation | P0 | MZ-029 | Done |
+| [MZ-033](stories/EPIC-10/MZ-033.md) | Deployment readiness and CI | P1 | MZ-030 | Done |
 
 ## Feature traceability
 
@@ -119,6 +120,7 @@
 | F5 Analytics | MZ-021–022 |
 | F6 Dashboard | MZ-023–025 plus feature screens |
 | F7 Notifications & email log | MZ-026–027 |
+| Deployment readiness | MZ-033 (Docker Compose, health probes, CI, runbook) |
 | Demo auth & foundation | MZ-001–005 |
 | QA & release | MZ-028–030 |
 
